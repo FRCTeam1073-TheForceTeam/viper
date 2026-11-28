@@ -4,6 +4,7 @@
 /www/scout
 /www/.htaccess
 /orig
+/java/target/
 local.*
 *.tar.gz
 *.tgz
@@ -16,3 +17,5 @@ tmp
 *.bak
 *~
 *.prompt.md
+__pycache__/
+

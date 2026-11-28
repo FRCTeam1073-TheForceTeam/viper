@@ -25,7 +25,9 @@ $sbevent = lc($sbevent);
 my $ua = LWP::UserAgent->new;
 $ua->agent('Viper Scouting');
 
-my $url = "https://api.statbotics.io/v3/team_events?event=$sbevent&limit=1000";
+# STATBOTICS_BASE is an optional local.conf override, used by the parity tests.
+my $base = db::getConfig()->{'STATBOTICS_BASE'} || 'https://api.statbotics.io/v3';
+my $url = "$base/team_events?event=$sbevent&limit=1000";
 
 my $req = HTTP::Request->new('GET', $url);
 my $response = $ua->request($req);

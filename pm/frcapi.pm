@@ -23,6 +23,11 @@ sub new {
 my $localConf = read_file('../../local.conf');
 my ($apiUser) = $localConf =~ /^FRC_API_USER\s*=\s*\"?([a-zA-Z0-9\-_]+)\"?\s*$/m;
 my ($apiToken) = $localConf =~ /^FRC_API_TOKEN\s*=\s*\"?([a-zA-Z0-9\-_]+)\"?\s*$/m;
+# Optional overrides, used by the parity tests to point at a stub server without waiting between requests.
+my ($apiBase) = $localConf =~ /^FRC_API_BASE\s*=\s*\"?([^\"\r\n]+?)\"?\s*$/m;
+$apiBase = "https://frc-api.firstinspires.org/v3.0" if (!$apiBase);
+my ($apiDelay) = $localConf =~ /^FRC_API_DELAY\s*=\s*\"?([0-9]+)\"?\s*$/m;
+$apiDelay = 1 if (!defined $apiDelay);
 my $webutil = webutil->new;
 $webutil->error("Missing API ".($apiUser?"Token":"User"), "FRC_API_USER=\"myusername\"\nFRC_API_TOKEN=\"myapitoken\"\n\nneeds to be added to local.conf after registering at\n\nhttps://frc-events.firstinspires.org/services/api/register") if (!$apiToken or !$apiUser);
 
@@ -30,7 +35,7 @@ my $ua = LWP::UserAgent->new;
 
 sub fetchFromAPI(){
 	my ($this, $url, $dieOnError) = @_;
-	$url = "https://frc-api.firstinspires.org/v3.0/$url";
+	$url = "$apiBase/$url";
 	my $req = HTTP::Request->new(
 		'GET',$url,["If-Modified-Since"=>""]
 	);
@@ -40,7 +45,7 @@ sub fetchFromAPI(){
 		die  "Error fetching $url: ".$response->message() if ($dieOnError);
 		$webutil->error("FRC API Error", "Error fetching $url: ".$response->message()."\n\n\n\nRefresh this page to try fetching from the API again.");
 	}
-	sleep(1);
+	sleep($apiDelay);
 	return $response->content;
 }
 

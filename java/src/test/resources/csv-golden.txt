@@ -1,0 +1,84 @@
+CASE basic_scouting 0
+site	event	match	team	scouter	comments	created	modified
+viper	2026casf	qm10	1073	Ann	ok	2026-01-01 10:00:00	2026-01-01 10:00:00
+viper	2026casf	qf2	254	Bo		2026-01-01 10:00:00	2026-01-01 10:00:00
+viper	2026casf	pm1	1073	Cy	x	2026-01-01 10:00:00	2026-01-01 10:00:00
+viper	2026casf	f1	1	Dee			
+viper	2026casf	sf3	9	Eve			
+viper	2026casf	p2	20	Fox			
+viper	2026casf	qm2	100	Gus			
+EXPECT
+match,team,created,modified,scouter,comments
+pm1,1073,2026-01-01 10:00:00,2026-01-01 10:00:00,Cy,x
+qm2,100,,,Gus,
+qm10,1073,2026-01-01 10:00:00,2026-01-01 10:00:00,Ann,ok
+p2,20,,,Fox,
+qf2,254,2026-01-01 10:00:00,2026-01-01 10:00:00,Bo,
+sf3,9,,,Eve,
+f1,1,,,Dee,
+END
+CASE include_event 1
+site	event	name	location	start
+viper	2026casf	Central	Phoenix	2026-03-01
+viper	2026ariz	Arizona	Tucson	
+EXPECT
+event,name,location,start
+2026ariz,Arizona,Tucson,
+2026casf,Central,Phoenix,2026-03-01
+END
+CASE empty_first_cell_quirk 0
+match	team	comments
+	1073	hello
+qm1	254	
+EXPECT
+match,team,comments
+1073,hello
+qm1,254,
+END
+CASE null_cells 0
+match	team	scouter	comments
+qm1	\N	A	\N
+\N	1073	\N	c
+qm2	1	\N	\N
+EXPECT
+match,team,scouter,comments
+1073,,c
+qm1,,A,
+qm2,1,,
+END
+CASE team_numeric_sort 0
+team	scouter
+1100	a
+20	b
+254	c
+1073	d
+x	e
+	f
+EXPECT
+team,scouter
+x,e
+f
+20,b
+254,c
+1073,d
+1100,a
+END
+CASE alliances_sort 0
+Alliance	Captain	Won Finals	First Pick
+Alliance 10	1	yes	2
+Alliance 2	3		4
+Alliance 1	5	no	6
+EXPECT
+Alliance,Captain,First Pick,Won Finals
+Alliance 1,5,6,no
+Alliance 2,3,4,
+Alliance 10,1,2,yes
+END
+CASE all_empty_row_skipped 0
+a	b
+	
+x	y
+EXPECT
+a,b
+x,y
+END
