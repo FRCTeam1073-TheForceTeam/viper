@@ -14,7 +14,9 @@ RUN apt-get update \
 		libfile-slurp-perl \
 		libfile-touch-perl \
 		libhtml-escape-perl \
+		libhtml-parser-perl \
 		libjpeg-turbo-progs \
+		libjson-perl \
 		libjson-pp-perl \
 		libmime-base64-perl \
 		libwww-perl \
