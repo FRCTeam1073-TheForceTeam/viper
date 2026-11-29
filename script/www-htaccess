@@ -2,6 +2,12 @@
 
 Options +ExecCGI
 CGIPassAuth On
+# The largest upload, 20 MB, and 100 MB for an import. pm/postbody.pm and PostBody.java enforce the
+# same limits.
+LimitRequestBody 20971520
+<Files "import.cgi">
+	LimitRequestBody 104857600
+</Files>
 AddHandler cgi-script .cgi .pl
 <FilesMatch "\.(json|csv)$">
 	Header set Content-Disposition attachment

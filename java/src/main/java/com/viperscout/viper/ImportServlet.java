@@ -1,13 +1,10 @@
 package com.viperscout.viper;
 
-import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.Part;
 
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -17,39 +14,40 @@ import java.util.regex.Pattern;
 
 /**
  * /admin/import.cgi (DB mode): imports a JSON map of { "data/<file>": "<contents or data: URL>" }.
- * Streams an HTML progress page. The JSON is read in 8192-character chunks and parsed by a small
- * state machine, the same as the Perl, so chunk boundaries behave the same way.
+ * Streams an HTML progress page. The JSON is read from disk in 8192-character chunks and parsed by a small
+ * state machine, the same as the Perl, so chunk boundaries behave the same way. Only the file being
+ * imported is held in memory.
  */
-@MultipartConfig
 @WebServlet("/admin/import.cgi")
 public class ImportServlet extends ViperServlet {
 	static final int CHUNK = 8192;
+	/** The most text to hold while waiting for a key and the start of its value. */
+	static final int MAX_KEY = 65536;
+	/** The largest file in an import, as written in the JSON. */
+	static final int MAX_FILE = 2 * 1024 * 1024;
 	static final Pattern KEY = Pattern.compile("^\"([^\"]+)\"\\s*:\\s*");
 	/** The event of a data/<event>.* path. A name followed by a slash is a season folder, such as data/2026-27/. */
 	static final Pattern EVENT_IN_PATH = Pattern.compile("data/(20[0-9]{2}[a-z0-9\\-]++)(?!/)");
 	static final Pattern DATA_URL = Pattern.compile("^data:[a-z]+/[a-z]+;base64,(.*)");
 
-	static boolean isMultipart(HttpServletRequest req) {
-		String type = req.getContentType();
-		return type != null && type.toLowerCase().startsWith("multipart/");
+	@Override
+	protected long maxUploadBytes() {
+		return PostBody.MAX_IMPORT_BYTES;
 	}
 
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
-		String json = req.getParameter("json");
-		// getPart fails on non-multipart requests, so only look for a part when the body is multipart.
-		Part part = isMultipart(req) ? req.getPart("json") : null;
-		boolean upload = part != null && part.getSubmittedFileName() != null;
-		ParamaterValidator.validateImportJson(upload, json);
-		String source;
-		if (upload) {
-			try (java.io.InputStream in = part.getInputStream()) {
-				source = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		// The JSON is a file or a form field named json, and either way it is read from disk.
+		try (PostBody body = PostBody.read(req, maxUploadBytes())) {
+			PostBody.Part part = body.part("json");
+			ParamaterValidator.validateImportJson(part != null && part.isFile(), part == null ? null : part.start(2));
+			try (Reader source = part.reader()) {
+				importJson(req, resp, source);
 			}
-		} else {
-			source = json;
 		}
+	}
 
+	private void importJson(HttpServletRequest req, HttpServletResponse resp, Reader source) throws Exception {
 		resp.setContentType("text/html; charset=utf-8");
 		PrintWriter out = resp.getWriter();
 		out.print("<!DOCTYPE html>\n<html>\n<head>\n<title>Import Progress</title>\n<meta charset=\"UTF-8\">\n"
@@ -69,17 +67,21 @@ public class ImportServlet extends ViperServlet {
 	}
 
 	/** Parser state, as in the Perl script's file-level variables. */
-	static final class Importer {
+	static class Importer {
 		final Db db;
 		final String site;
 		final PrintWriter out;
 		Connection conn;
-		String buffer = "";
+		final StringBuilder buffer = new StringBuilder();
+		/** How much of a pending value has been searched for its closing quote. */
+		int scanned;
 		String event = "";
 		int errorCount;
 		int fileCount;
 		String pendingFileName = "";
 		boolean pendingValue;
+		/** Set while passing over the rest of a file that is over the limit. */
+		boolean skipping;
 		boolean isFinal;
 
 		Importer(Db db, String site, PrintWriter out) {
@@ -88,19 +90,27 @@ public class ImportServlet extends ViperServlet {
 			this.out = out;
 		}
 
-		void run(String source) throws Exception {
-			int pos = 0;
-			while (pos < source.length()) {
-				int end = Math.min(source.length(), pos + CHUNK);
-				buffer += source.substring(pos, end);
-				pos = end;
+		void run(Reader source) throws Exception {
+			char[] chunk = new char[CHUNK];
+			boolean invalid = false;
+			int length;
+			while (!invalid && (length = fill(source, chunk)) > 0) {
+				buffer.append(chunk, 0, length);
 				isFinal = false;
 				processKeyValuePairs();
+				invalid = !pendingValue && buffer.length() > MAX_KEY;
 			}
-			if (!buffer.isEmpty()) {
-				buffer = buffer.replaceFirst("^\\s*", "");
-				buffer = buffer.replaceFirst("^[{,}]", "");
-				buffer = buffer.replaceFirst("^\\s*", "");
+			if (invalid) {
+				errorCount++;
+				flushProgress("unknown", "error", "Invalid import data", null);
+			} else if (!buffer.isEmpty()) {
+				if (!pendingValue) {
+					skipWhitespace();
+					if (startsWithAny("{,}")) {
+						buffer.deleteCharAt(0);
+					}
+					skipWhitespace();
+				}
 				isFinal = true;
 				processKeyValuePairs();
 			}
@@ -141,13 +151,40 @@ public class ImportServlet extends ViperServlet {
 			out.print("<script>window.scrollTo(0, document.body.scrollHeight);</script>\n");
 		}
 
+		/** Reads until the chunk is full or the source ends, and returns the length read. */
+		private static int fill(Reader source, char[] chunk) throws IOException {
+			int length = 0;
+			int n;
+			while (length < chunk.length && (n = source.read(chunk, length, chunk.length - length)) >= 0) {
+				length += n;
+			}
+			return length;
+		}
+
+		private boolean startsWithAny(String chars) {
+			return !buffer.isEmpty() && chars.indexOf(buffer.charAt(0)) >= 0;
+		}
+
+		/** Removes the leading characters that Java's \s matches, and also any of the given ones. */
+		private void skip(String also) {
+			int n = 0;
+			while (n < buffer.length() && (" \t\n\u000B\f\r".indexOf(buffer.charAt(n)) >= 0
+					|| also.indexOf(buffer.charAt(n)) >= 0)) {
+				n++;
+			}
+			buffer.delete(0, n);
+		}
+
+		private void skipWhitespace() {
+			skip("");
+		}
+
 		/** Port of processKeyValuePairs. */
 		void processKeyValuePairs() throws Exception {
 			while (true) {
-				buffer = buffer.replaceFirst("^\\s*", "");
-				if (!buffer.isEmpty() && "{,}".indexOf(buffer.charAt(0)) >= 0) {
-					buffer = buffer.substring(1).replaceFirst("^\\s*", "");
-					continue;
+				// Skip whitespace and structural characters. Inside a value they are part of the value.
+				if (!pendingValue) {
+					skip("{,}");
 				}
 
 				String fileName = null;
@@ -155,40 +192,53 @@ public class ImportServlet extends ViperServlet {
 					fileName = pendingFileName;
 				} else {
 					Matcher km = KEY.matcher(buffer);
-					if (km.find()) {
+					if (km.lookingAt()) {
 						fileName = km.group(1);
-						buffer = buffer.substring(km.end());
+						buffer.delete(0, km.end());
 					}
 				}
 
 				if (!DbImport.falsy(fileName)) {
 					if (pendingValue) {
 						// Resuming a value whose opening quote was already consumed.
-					} else if (buffer.startsWith("\"")) {
-						buffer = buffer.substring(1);
+					} else if (startsWithAny("\"")) {
+						buffer.deleteCharAt(0);
 						pendingValue = true;
 					}
 
 					if (pendingValue) {
-						int valueEnd = closingQuote(buffer);
+						int valueEnd = closingQuote(buffer, scanned);
 						if (valueEnd >= 0) {
 							String value = buffer.substring(0, valueEnd);
-							buffer = buffer.substring(valueEnd + 1).replaceFirst("^\\s*", "");
-							if (buffer.startsWith(",")) {
-								buffer = buffer.substring(1);
+							buffer.delete(0, valueEnd + 1);
+							skipWhitespace();
+							if (startsWithAny(",")) {
+								buffer.deleteCharAt(0);
 							}
 							pendingFileName = "";
 							pendingValue = false;
-							value = unescape(value);
-							fileCount++;
-							handleFile(fileName, value);
+							scanned = 0;
+							// A file that was passed over has already been reported.
+							if (!skipping) {
+								handleFile(fileName, value.length() > MAX_FILE ? null : value);
+							}
+							skipping = false;
 							continue;
 						}
 						if (isFinal) {
 							break;
 						}
+						// A file over the limit is reported once, and is not kept.
+						if (!skipping && buffer.length() > MAX_FILE) {
+							skipping = true;
+							handleFile(fileName, null);
+						}
+						if (skipping) {
+							keepEscape();
+						}
 						pendingFileName = fileName;
 						pendingValue = true;
+						scanned = buffer.length();
 						break;
 					}
 					if (isFinal) {
@@ -202,7 +252,21 @@ public class ImportServlet extends ViperServlet {
 			}
 		}
 
+		/** Empties the buffer of a skipped value, keeping what decides whether the next character is escaped. */
+		private void keepEscape() {
+			int backslashes = 0;
+			while (backslashes < buffer.length() && buffer.charAt(buffer.length() - 1 - backslashes) == '\\') {
+				backslashes++;
+			}
+			buffer.setLength(0);
+			if (backslashes % 2 == 1) {
+				buffer.append('\\');
+			}
+		}
+
+		/** Imports one file and shows the result. The value is null when the file is over the size limit. */
 		private void handleFile(String fileName, String value) {
+			fileCount++;
 			if (!ParamaterValidator.isImportPath(fileName)) {
 				errorCount++;
 				flushProgress(fileName, "error", "Invalid file path", null);
@@ -212,7 +276,7 @@ public class ImportServlet extends ViperServlet {
 			if (em.find()) {
 				event = em.group(1);
 			}
-			String error = processFile(fileName, value);
+			String error = value == null ? "File is larger than 2 MB" : processFile(fileName, unescape(value));
 			if (error != null) {
 				errorCount++;
 				flushProgress(fileName, "error", error, null);
@@ -221,11 +285,14 @@ public class ImportServlet extends ViperServlet {
 			}
 		}
 
-		/** Index of the first unescaped double quote in buffer, or -1. Escapes are counted by preceding backslashes. */
-		static int closingQuote(String buffer) {
-			int search = 0;
+		/**
+		 * Index of the first unescaped double quote in buffer at or after from, or -1. Escapes are counted by
+		 * preceding backslashes.
+		 */
+		static int closingQuote(StringBuilder buffer, int from) {
+			int search = from;
 			while (search < buffer.length()) {
-				int pos = buffer.indexOf('"', search);
+				int pos = buffer.indexOf("\"", search);
 				if (pos < 0) {
 					break;
 				}

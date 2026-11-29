@@ -14,7 +14,7 @@ import java.util.List;
  * /admin/local-config.cgi (POST): rewrites the var lines of the site's local.js. Like the Perl, it does not
  * write analyticsOptOut, and each var line has no semicolon.
  */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/local-config.cgi")
 public class LocalConfigServlet extends ViperServlet {
 	@Override

@@ -10,11 +10,12 @@ use lib '../../pm';
 use webutil;
 use validate;
 use db;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
 my $db = db->new();
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $event = $cgi->param('event');
 my $sbevent = $cgi->param('sbevent');
 

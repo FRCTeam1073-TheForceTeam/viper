@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Connection;
 
 /** /admin/edit.cgi: replace one <event>.<type>.csv, or delete it. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/edit.cgi")
 public class EditServlet extends ViperServlet {
 	@Override

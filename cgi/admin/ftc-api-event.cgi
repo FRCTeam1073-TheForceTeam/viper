@@ -11,12 +11,13 @@ use validate;
 use ftcapi;
 use csv;
 use db;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
 my $ftcapi = ftcapi->new;
 my $db = db->new();
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $event = $cgi->param('event');
 my $first = $cgi->param('first');
 

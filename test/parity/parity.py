@@ -127,6 +127,8 @@ def make_image(fmt: str) -> bytes:
 JPEG_1678 = "data:image/jpeg;base64," + __import__("base64").b64encode(b"\xff\xd8\xff\xe0 fake jpeg 1678").decode()
 JPEG_1073_TOP = "data:image/jpeg;base64," + __import__("base64").b64encode(b"\xff\xd8\xff\xe0 fake jpeg 1073 top").decode()
 
+LARGE_JPEG = "data:image/jpeg;base64," + __import__("base64").b64encode(bytes(range(256)) * 9000).decode()
+
 UPLOAD_GOOD = (
 	"event,team,match,scouter,comments,created,modified\n"
 	"2026casf,1678,qm5,Dee,great robot,2026-03-05 13:00:00,2026-03-05 13:00:00\n"
@@ -170,6 +172,17 @@ WRITE_CASES = [
 	Case("upload bad photo prefix", "scout/upload.cgi", method="POST",
 			body=form({"csv": UPLOAD_GOOD, "2026/254": "data:image/png;base64,AAAA"})[0],
 			content_type="application/x-www-form-urlencoded", writes=True),
+	# Over Tomcat's 2 MB maxPostSize, which must not apply: the limit is 20 MB.
+	Case("upload over 2 MB multipart", "scout/upload.cgi", method="POST",
+			body=multipart({"csv": "event,team,scouter\n2026casf,254,Cy\n", "2026/254": LARGE_JPEG})[0],
+			content_type=multipart({})[1], writes=True),
+	Case("upload over 2 MB urlencoded", "scout/upload.cgi", method="POST",
+			body=form({"csv": "", "2026/254": LARGE_JPEG})[0],
+			content_type="application/x-www-form-urlencoded", writes=True),
+	Case("upload over 20 MB", "scout/upload.cgi", method="POST",
+			body=multipart({"csv": "x" * (20 * 1024 * 1024)})[0], content_type=multipart({})[1], writes=True),
+	Case("upload broken multipart", "scout/upload.cgi", method="POST",
+			body=multipart({"csv": "event,team\n2026casf,254\n"})[0][:-10], content_type=multipart({})[1], writes=True),
 ]
 
 FRC_STUB_PORT = int(os.environ.get("PARITY_FRC_PORT", "18990"))
@@ -516,6 +529,11 @@ PHOTO_CASES = [
 			content_type=multipart({})[1], writes=True),
 	Case("photos bad season", "scout/photos.cgi", method="POST",
 			body=multipart({"season": "26"})[0], content_type=multipart({})[1], writes=True),
+	# A browser sends an empty file name for a file input with nothing chosen.
+	Case("photos empty file input", "scout/photos.cgi", method="POST",
+			body=multipart({"season": "2026"}, [("1678", "", "application/octet-stream", b""),
+												("254", "c.jpg", "image/jpeg", make_image("jpeg"))])[0],
+			content_type=multipart({})[1], writes=True),
 ]
 
 def alliances_csv() -> str:
@@ -708,6 +726,28 @@ IMPORT_CASES = [
 			body=multipart({}, [("json", "upload.json", "application/json", import_json({
 				"data/2026casf.pit.csv": "event,team,scouter,team_name\n2026casf,254,Cy,Uploaded\n"}).encode())])[0],
 			content_type=multipart({})[1], writes=True),
+	Case("import multipart field like the export page", "admin/import.cgi", method="POST",
+			body=multipart({"json": import_json({
+				"data/2026casf.pit.csv": "event,team,scouter,team_name\n2026casf,254,Cy,From a field\n"})})[0],
+			content_type=multipart({})[1], writes=True),
+	Case("import over 2 MB", "admin/import.cgi", method="POST",
+			body=form({"json": import_json({
+				"data/2026/148.jpg": b64_data_url("image/jpeg", bytes(range(256)) * 9000),
+				"data/2026casf.pit.csv": "event,team,scouter\n2026casf,254,Cy\n"})})[0],
+			content_type="application/x-www-form-urlencoded", writes=True),
+	# Over the limit of the other uploads, but within the import's. The JSON files are not stored.
+	Case("import over 20 MB", "admin/import.cgi", method="POST",
+			body=multipart({"json": import_json({
+				**{f"data/2026casf.part{i}.json": "y" * (1900 * 1024) for i in range(12)},
+				"data/2026casf.pit.csv": "event,team,scouter\n2026casf,254,Cy\n"})})[0],
+			content_type=multipart({})[1], writes=True),
+	Case("import file over 2 MB", "admin/import.cgi", method="POST",
+			body=multipart({"json": import_json({
+				"data/2026casf.big.json": "\"\\" * (1024 * 1024),
+				"data/2026casf.pit.csv": "event,team,scouter\n2026casf,254,Cy\n"})})[0],
+			content_type=multipart({})[1], writes=True),
+	Case("import data without a key", "admin/import.cgi", method="POST",
+			body=multipart({"json": "{" + "x" * 100000})[0], content_type=multipart({})[1], writes=True),
 	Case("import invalid path", "admin/import.cgi", method="POST",
 			body=form({"json": import_json({"../etc/passwd.csv": "x", "data/2026casf.pit.csv":
 											"event,team,scouter\n2026casf,1073,Ann\n"})})[0],

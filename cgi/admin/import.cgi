@@ -15,30 +15,24 @@ use webutil;
 use validate;
 use db;
 use dbimport;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
-my $cgi = CGI->new;
+my $postbody = postbody->new($webutil, $postbody::MAX_IMPORT_BYTES);
+# The request body is read by postbody, so this object, which is only used to write the page, reads nothing.
+my $cgi = CGI->new({});
 my $db = db->new;
 my $dbimport = dbimport->new;
 my $dbh;
 
-my $json = $cgi->param('json');
-$validate->validateImportJson(defined(scalar $cgi->upload('json')), $json);
+# Get and validate the JSON upload before outputting anything. It is a file or a form field named json,
+# and either way it is on disk and read from there.
+my ($jsonPart) = grep { $_->{name} eq 'json' } @{$postbody->readParts()};
+$validate->validateImportJson($jsonPart && $postbody->isFile($jsonPart), $jsonPart && $postbody->value($jsonPart, 2));
 
-# Get and validate JSON upload before outputting anything
-my $json_source;
-my $upload_fh = $cgi->upload('json');
-my $info = $cgi->uploadInfo($upload_fh);
-
-if ($info){
-	# If file was uploaded, use the temp file
-	my $upload_file = $cgi->tmpFileName($json);
-	open($json_source, '<:encoding(UTF-8)', $upload_file) or $webutil->error("Cannot open $upload_file", "$!");
-} else {
-	# Otherwise, use the JSON parameter directly (could be form data or already read)
-	open($json_source, '<:encoding(UTF-8)', \$json) or $webutil->error("Cannot open JSON parameter", "$!");
-}
+my $jsonPath = $jsonPart->{file}->filename;
+open(my $json_source, '<:encoding(UTF-8)', $jsonPath) or $webutil->error("Cannot open $jsonPath", "$!");
 
 sub flushProgress {
 	my ($fileName, $status, $message, $fileContents) = @_;
@@ -154,19 +148,68 @@ my $fileCount = 0;
 my $pendingFileName = "";  # Track if we're waiting for a value from a previous key
 my $pendingValue = 0;  # Track if we're in the middle of extracting a value
 my $is_final_buffer = 0;   # Flag to indicate we're processing the final buffer (no more chunks coming)
+my $scanned = 0;  # How much of a pending value has been searched for its closing quote
+my $invalid = 0;  # Set when the data is not the expected JSON, which stops the import
+my $MAX_KEY = 65536;  # The most text to hold while waiting for a key and the start of its value
+my $MAX_FILE = 2 * 1024 * 1024;  # The largest file in an import, as written in the JSON
+my $skipping = 0;  # Set while passing over the rest of a file that is over the limit
+
+# Imports one file and shows the result. The contents are undef when the file is over the size limit.
+sub handleFile {
+	my ($fileName, $value) = @_;
+	$fileCount++;
+
+	# Validate file path
+	if (!$validate->isImportPath($fileName)) {
+		$errorCount++;
+		flushProgress($fileName, "error", "Invalid file path");
+		return;
+	}
+
+	# Extract event name. A name followed by a slash is a season folder, such as data/2026-27/.
+	if ($fileName =~ /data\/(20[0-9]{2}[a-z0-9\-]++)(?!\/)/) {
+		$event = $1;
+	}
+
+	# Process this file immediately
+	my $error = defined $value ? processFile($fileName, unescapeJson($value)) : "File is larger than 2 MB";
+	if ($error) {
+		$errorCount++;
+		flushProgress($fileName, "error", $error);
+	} else {
+		flushProgress($fileName, "success", "OK");
+	}
+}
+
+# Properly unescape JSON string escapes from the extracted raw value
+sub unescapeJson {
+	my ($value) = @_;
+	$value =~ s/\\\\/\x00/g;    # Temporarily replace \\ with null byte
+	$value =~ s/\\"/"/g;        # \" -> "
+	$value =~ s/\\n/\n/g;       # \n -> newline
+	$value =~ s/\\r/\r/g;       # \r -> carriage return
+	$value =~ s/\\t/\t/g;       # \t -> tab
+	$value =~ s/\\b/\b/g;       # \b -> backspace
+	$value =~ s/\\f/\f/g;       # \f -> form feed
+	$value =~ s/\\\//\//g;      # \/ -> /
+	$value =~ s/\x00/\\/g;      # Replace null byte back with single backslash
+	return $value;
+}
 
 # Create a subroutine to process key-value pairs from the buffer
 sub processKeyValuePairs {
 
 	while (1) {
-		# Skip leading whitespace and structural characters
-		$buffer =~ s/^\s*//;
-
-		# If buffer starts with { or , or }, skip it
-		if ($buffer =~ /^[{,}]/) {
-			$buffer = substr($buffer, 1);
+		# Skip leading whitespace and structural characters. Inside a value they are part of the value.
+		if (!$pendingValue) {
 			$buffer =~ s/^\s*//;
-			next;
+
+			# If buffer starts with { or , or }, skip it
+			if ($buffer =~ /^[{,}]/) {
+				$buffer = substr($buffer, 1);
+				$buffer =~ s/^\s*//;
+				next;
+			}
 		}
 
 		# Try to match a key-value pair
@@ -194,7 +237,7 @@ sub processKeyValuePairs {
 			if ($pendingValue) {
 				# Scan buffer for closing unescaped double quote using index() for efficiency
 				my $value_end_pos = -1;
-				my $search_pos = 0;
+				my $search_pos = $scanned;  # Search only the text that is new since the last chunk
 
 				while ($search_pos < length($buffer)) {
 					my $pos = index($buffer, '"', $search_pos);
@@ -236,39 +279,13 @@ sub processKeyValuePairs {
 					# Clear pending state
 					$pendingFileName = "";
 					$pendingValue = 0;
+					$scanned = 0;
 
-					# Properly unescape JSON string escapes from the extracted raw value
-					$value =~ s/\\\\/\x00/g;    # Temporarily replace \\ with null byte
-					$value =~ s/\\"/"/g;        # \" -> "
-					$value =~ s/\\n/\n/g;       # \n -> newline
-					$value =~ s/\\r/\r/g;       # \r -> carriage return
-					$value =~ s/\\t/\t/g;       # \t -> tab
-					$value =~ s/\\b/\b/g;       # \b -> backspace
-					$value =~ s/\\f/\f/g;       # \f -> form feed
-					$value =~ s/\\\//\//g;      # \/ -> /
-					$value =~ s/\x00/\\/g;      # Replace null byte back with single backslash
-
-					$fileCount++;
-
-					# Validate file path
-					if (!$validate->isImportPath($fileName)) {
-						$errorCount++;
-						flushProgress($fileName, "error", "Invalid file path");
-					} else {
-						# Extract event name. A name followed by a slash is a season folder, such as data/2026-27/.
-						if ($fileName =~ /data\/(20[0-9]{2}[a-z0-9\-]++)(?!\/)/) {
-							$event = $1;
-						}
-
-						# Process this file immediately
-						my $error = processFile($fileName, $value);
-						if ($error) {
-							$errorCount++;
-							flushProgress($fileName, "error", $error);
-						} else {
-							flushProgress($fileName, "success", "OK");
-						}
+					# A file that was passed over has already been reported
+					if (!$skipping) {
+						handleFile($fileName, length($value) > $MAX_FILE ? undef : $value);
 					}
+					$skipping = 0;
 
 					# Continue to next pair
 					next;
@@ -277,9 +294,22 @@ sub processKeyValuePairs {
 					if ($is_final_buffer) {
 						last;
 					} else {
+						# A file over the limit is reported once, and is not kept
+						if (!$skipping && length($buffer) > $MAX_FILE) {
+							$skipping = 1;
+							handleFile($fileName, undef);
+						}
+						if ($skipping) {
+							# Keep only what decides whether the next character is escaped
+							my $backslashes = 0;
+							$backslashes++ while ($backslashes < length($buffer) && substr($buffer, -1 - $backslashes, 1) eq '\\');
+							$buffer = $backslashes % 2 ? '\\' : '';
+						}
+
 						# Mark that we're waiting for the closing quote, leave partial value in buffer
 						$pendingFileName = $fileName;
 						$pendingValue = 1;
+						$scanned = length($buffer);
 						last;  # Wait for next chunk
 					}
 				}
@@ -306,24 +336,31 @@ sub processKeyValuePairs {
 
 # Read chunks and parse JSON key-value pairs
 my $chunk;
-my $total_bytes_read = 0;
 while (read($json_source, $chunk, 8192)) {
-	$total_bytes_read += length($chunk);
 	$buffer .= $chunk;
-
 
 	$is_final_buffer = 0;  # More chunks may be coming
 	processKeyValuePairs();
 
+	if (!$pendingValue && length($buffer) > $MAX_KEY) {
+		$invalid = 1;
+		last;
+	}
 }
 close($json_source);
 
+if ($invalid) {
+	$errorCount++;
+	flushProgress("unknown", "error", "Invalid import data");
+}
 
 # Process any remaining data in the final buffer
-if (length($buffer) > 0) {
-	$buffer =~ s/^\s*//;
-	$buffer =~ s/^[{,}]//;  # Skip structural characters
-	$buffer =~ s/^\s*//;
+if (!$invalid && length($buffer) > 0) {
+	if (!$pendingValue) {
+		$buffer =~ s/^\s*//;
+		$buffer =~ s/^[{,}]//;  # Skip structural characters
+		$buffer =~ s/^\s*//;
+	}
 
 	$is_final_buffer = 1;  # This is the last buffer, no more chunks coming
 	processKeyValuePairs();

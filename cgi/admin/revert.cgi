@@ -9,8 +9,9 @@ use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
 use webutil;
 use validate;
+use postbody;
 
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
 

@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Connection;
 
 /** /admin/frc-api-season.cgi: fetch a season's season, events and districts from the FRC API. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/frc-api-season.cgi")
 public class FrcSeasonServlet extends ViperServlet {
 	@Override

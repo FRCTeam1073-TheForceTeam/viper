@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** /admin/statbotics-event.cgi: store an event's Statbotics EPA data as the epa apijson file. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/statbotics-event.cgi")
 public class StatboticsEventServlet extends ViperServlet {
 	static final String DEFAULT_BASE = "https://api.statbotics.io/v3";

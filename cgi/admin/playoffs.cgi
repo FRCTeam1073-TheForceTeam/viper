@@ -9,10 +9,11 @@ use webutil;
 use validate;
 use db;
 use csv;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $db = db->new();
 
 my $event = $cgi->param('event');

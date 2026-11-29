@@ -10,10 +10,11 @@ use lib '../pm';
 use webutil;
 use validate;
 use csv;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $season = $cgi->param('season') || $cgi->param('year');
 
 $validate->validateSeason($season);

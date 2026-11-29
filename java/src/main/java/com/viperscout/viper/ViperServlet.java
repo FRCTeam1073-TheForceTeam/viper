@@ -16,17 +16,25 @@ import java.util.logging.Logger;
 public abstract class ViperServlet extends HttpServlet {
 	private static final Logger LOG = Logger.getLogger(ViperServlet.class.getName());
 
+	/** The largest request body this servlet accepts. */
+	protected long maxUploadBytes() {
+		return PostBody.MAX_BYTES;
+	}
+
 	/** Request body for one CGI. Throwing a DB or config error gives a 500 response. */
 	protected abstract void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception;
 
 	@Override
 	protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
 		try {
+			// Servlets that read parameters themselves also limit chunked bodies with MultipartConfig.
+			PostBody.checkSize(req.getContentLengthLong(), maxUploadBytes());
 			handle(req, resp);
 		} catch (ValidationException e) {
+			PostBody.discard(req);
 			if (!resp.isCommitted()) {
 				resp.reset();
-				WebUtil.badRequest(req, resp, e.getMessage(), e.getHelp());
+				WebUtil.error(req, resp, e.getMessage(), e.getHelp(), e.getStatus());
 			}
 		} catch (SQLException | IllegalStateException | IOException e) {
 			LOG.log(Level.SEVERE, "Request failed: " + req.getRequestURI(), e);

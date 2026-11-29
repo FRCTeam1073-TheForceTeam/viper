@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** /admin/add-event.cgi: create or update an event, its schedule and its alliances. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/add-event.cgi")
 public class AddEventServlet extends ViperServlet {
 	@Override

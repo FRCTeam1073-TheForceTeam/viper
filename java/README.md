@@ -53,6 +53,20 @@ answers 403 to any request without the right secret, including every request whe
 is configured. This protects only the Viper webapp. If nothing else needs to reach Tomcat
 over the network, binding it to the loopback address or firewalling it is still worthwhile.
 
+## Upload limits
+
+A request body may be at most 20 MB, or 100 MB for `import.cgi`, since an event export with
+photos can be large. Each file inside an import may be at most 2 MB; a larger one is reported
+and skipped. `LimitRequestBody` in `www/.htaccess` and both backends enforce the request
+limits, and answer 413. Apache does not apply that setting to proxied requests, so for this
+backend the webapp's check is the one that counts.
+
+- `import.cgi`, `scout/upload.cgi` and `scout/photos.cgi` read the body with `PostBody`, which
+  streams each part to a temporary file. The Perl scripts do the same with `pm/postbody.pm`.
+- The other servlets use the servlet API, with `MultipartConfig` limits. Tomcat's `maxPostSize`
+  (2 MB by default) still limits their form fields.
+- No `server.xml` change is needed.
+
 ## Testing
 
 The parity suite in `test/parity` runs each request against both backends and compares

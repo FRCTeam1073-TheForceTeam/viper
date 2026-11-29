@@ -12,7 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** /admin/ftc-api-event.cgi: fetch one FTC event's API data into apijson, then redirect. Any failed fetch is fatal. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/ftc-api-event.cgi")
 public class FtcEventServlet extends ViperServlet {
 	static final Pattern EVENT_TO_FIRST = Pattern.compile("^(20[0-9]{2})-[0-9]{2}([a-zA-Z0-9\\-]+)$");

@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Connection;
 
 /** /admin/delete-event.cgi: POST only. Deletes every CSV for one event, then redirects home. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/delete-event.cgi")
 public class DeleteEventServlet extends ViperServlet {
 	private static final String[] TYPES = {"event", "schedule", "alliances", "pit", "subjective", "scouting"};

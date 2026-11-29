@@ -11,8 +11,9 @@ use webutil;
 use validate;
 use db;
 use dbimport;
+use postbody;
 
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
 my $db = db->new;

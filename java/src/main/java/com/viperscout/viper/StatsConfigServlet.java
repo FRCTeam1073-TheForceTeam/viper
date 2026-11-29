@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /** /admin/stats-config.cgi: validate and store a season's stats, team, whiteboard or predictor configuration. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/stats-config.cgi")
 public class StatsConfigServlet extends ViperServlet {
 	@Override

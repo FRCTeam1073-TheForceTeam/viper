@@ -2,25 +2,27 @@
 
 use strict;
 use warnings;
-use CGI;
 use Data::Dumper;
 use File::Temp;
 use File::Slurp;
 use MIME::Base64;
-use HTML::Escape qw/escape_html/;
 use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
 use csv;
 use webutil;
 use validate;
 use db;
+use postbody;
 
-my $cgi = CGI->new;
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
+my $postbody = postbody->new($webutil);
 my $db = db->new();
 
-my $uCsv = $cgi->param('csv')||"";
+# The body is on disk, one file for each field, so only the field being processed is held in memory.
+my $parts = $postbody->readParts();
+my $csvPart = $postbody->field($parts, 'csv');
+my $uCsv = ($csvPart && $postbody->value($csvPart))||"";
 $uCsv = [ map { [ split(/,/, $_, -1) ] } split(/[\r\n]+/, $uCsv) ];
 my $csvHeaders;
 my $uHead;
@@ -60,11 +62,13 @@ my $savedKeys = "";
 my $dbh = $db->dbConnection();
 
 
-for my $param ($cgi->param){
-	my ($season, $photo) = $validate->uploadPhotoField($param);
+my %seenFields;
+for my $part (@{$parts}){
+	# The first field of each name, ignoring files
+	next if ($postbody->isFile($part) or $seenFields{$part->{name}}++);
+	my ($season, $photo) = $validate->uploadPhotoField($part->{name});
 	if (defined $season){
-		my $success = 0;
-		my $data = $cgi->param($param);
+		my $data = $postbody->value($part);
 		$validate->validatePhotoData($data);
 		$data = substr($data, length($validate::PHOTO_DATA_PREFIX));
 		my $decodedImage = decode_base64($data);

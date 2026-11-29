@@ -15,6 +15,7 @@ RUN apt-get update \
 		libfile-touch-perl \
 		libhtml-escape-perl \
 		libhtml-parser-perl \
+		libhttp-multipartparser-perl \
 		libjpeg-turbo-progs \
 		libjson-perl \
 		libjson-pp-perl \

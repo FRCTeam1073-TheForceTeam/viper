@@ -21,7 +21,8 @@ Prerequisites:
 - MySQL reachable as root, with a `viper` user that uses `mysql_native_password`. The defaults
   are `127.0.0.1:33306`, user `root`, password `parityroot`. Override with `PARITY_MYSQL_HOST`,
   `PARITY_MYSQL_PORT`, `PARITY_MYSQL_ROOT_PASSWORD`.
-- Perl with DBI, DBD::mysql, CGI, JSON::PP, File::Slurp and HTML::Entities. ImageMagick (`convert`).
+- Perl with DBI, DBD::mysql, CGI, JSON::PP, File::Slurp, HTML::Entities and HTTP::MultiPartParser.
+  ImageMagick (`convert`).
 - JDK 21 and Maven, to build the WAR.
 - Tomcat 10.1 for the Java backend (`CATALINA_HOME`, default `/usr/share/tomcat10`).
 

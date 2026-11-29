@@ -13,6 +13,7 @@
    1. Change to the viper directory: `cd Documents/GitHub/viper`
    1. Run the installation script: `./script/install.sh`
       - It will start by installing software dependencies (like Apache).
+      - It downloads the Perl module `HTTP::MultiPartParser` from CPAN, so it needs an internet connection.
       - Then it will create a configuration file: `local.conf`.
       - See the [example configuration file](../script/example.conf) for a preview.
    1. Edit the file: `edit local.conf`

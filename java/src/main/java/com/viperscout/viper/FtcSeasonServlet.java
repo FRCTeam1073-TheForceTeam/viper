@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Connection;
 
 /** /admin/ftc-api-season.cgi: fetch an FTC season (for example 2026-27) from the FTC API. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/ftc-api-season.cgi")
 public class FtcSeasonServlet extends ViperServlet {
 	@Override

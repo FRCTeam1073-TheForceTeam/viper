@@ -8,7 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.sql.Connection;
 
 /** /admin/playoffs.cgi: replace the alliances and, when given, the playoff schedule rows. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/playoffs.cgi")
 public class PlayoffsServlet extends ViperServlet {
 	@Override

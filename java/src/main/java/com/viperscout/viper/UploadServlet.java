@@ -1,17 +1,17 @@
 package com.viperscout.viper;
 
-import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.sql.Connection;
 import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 
 /**
@@ -21,7 +21,6 @@ import java.util.regex.Matcher;
  * redirect lists saved keys.
  */
 @WebServlet("/scout/upload.cgi")
-@MultipartConfig
 public class UploadServlet extends ViperServlet {
 	/** Rows for one event, with the header row that was current when they were read (Perl: last one wins). */
 	static final class Group {
@@ -31,10 +30,15 @@ public class UploadServlet extends ViperServlet {
 
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
-		String uCsv = req.getParameter("csv");
-		if (uCsv == null) {
-			uCsv = "";
+		// The body is on disk, one file for each field, so only the field being processed is held in memory.
+		try (PostBody body = PostBody.read(req, maxUploadBytes())) {
+			upload(req, resp, body);
 		}
+	}
+
+	private void upload(HttpServletRequest req, HttpServletResponse resp, PostBody body) throws Exception {
+		PostBody.Part csvPart = body.field("csv");
+		String uCsv = csvPart == null ? "" : csvPart.text();
 
 		// Pass 1: validate and group every CSV row. Nothing is written until this succeeds.
 		Map<String, Group> scouting = new LinkedHashMap<>();
@@ -72,16 +76,19 @@ public class UploadServlet extends ViperServlet {
 		List<String> savedKeys = new ArrayList<>();
 
 		// Pass 2: photos. Each one is a multipart/form field named <season>/<team>[-top].
-		Enumeration<String> names = req.getParameterNames();
-		while (names.hasMoreElements()) {
-			String param = names.nextElement();
-			Matcher m = ParamaterValidator.uploadPhotoField(param);
+		Set<String> seenFields = new HashSet<>();
+		for (PostBody.Part part : body.parts()) {
+			// The first field of each name, ignoring files
+			if (part.isFile() || !seenFields.add(part.name())) {
+				continue;
+			}
+			Matcher m = ParamaterValidator.uploadPhotoField(part.name());
 			if (m == null) {
 				continue;
 			}
 			String season = m.group(1);
 			String photo = m.group(2);
-			String data = req.getParameter(param);
+			String data = part.text();
 			ParamaterValidator.validatePhotoData(data);
 			byte[] image = Base64Lenient.decode(data.substring(ParamaterValidator.PHOTO_DATA_PREFIX.length()));
 			Matcher pt = ParamaterValidator.TEAM_VIEW.matcher(photo);

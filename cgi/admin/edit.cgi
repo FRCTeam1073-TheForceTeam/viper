@@ -9,12 +9,13 @@ use webutil;
 use validate;
 use db;
 use dbimport;
+use postbody;
 my $db = db->new;
 my $dbimport = dbimport->new;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $csv = $cgi->param('csv');
 my $file = $cgi->param('file');
 my $delete = $cgi->param('delete');

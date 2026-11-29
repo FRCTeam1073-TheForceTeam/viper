@@ -7,11 +7,12 @@ use lib '../../pm';
 use webutil;
 use validate;
 use ftcapi;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
 my $ftcapi = ftcapi->new;
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $season = $cgi->param('season');
 
 $validate->validateFtcSeason($season);

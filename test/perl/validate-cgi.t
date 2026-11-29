@@ -104,4 +104,24 @@ subtest 'admin/import.cgi rejects other CSV types' => sub {
 	ok(!-e "$tree/cgi/data", 'nothing is written');
 };
 
+# A body over the limit, 100 MB for an import and 20 MB otherwise, is refused before it is read, so none
+# needs to be sent.
+foreach my $case (['admin/import.cgi', 100], ['scout/upload.cgi', 20], ['scout/photos.cgi', 20],
+		['admin/edit.cgi', 20], ['event-files.cgi', 20]){
+	my ($script, $mb) = @{$case};
+	my ($dir, $file) = $script =~ /\A(.*?)([^\/]+)\z/;
+	local %ENV = (
+		PATH => $ENV{PATH},
+		REQUEST_METHOD => 'POST',
+		CONTENT_LENGTH => $mb * 1024 * 1024 + 1,
+		CONTENT_TYPE => 'multipart/form-data; boundary=XyZ',
+	);
+	my $output = `cd "$tree/cgi/$dir" && perl "$file" < /dev/null`;
+	subtest "$script refuses a large upload" => sub {
+		like($output, qr/\AStatus: 413 Content Too Large\n/, 'status is 413');
+		like($output, qr/<title>Upload too large<\/title>/, 'title');
+		like($output, qr/The maximum upload size is $mb MB/, 'help');
+	};
+}
+
 done_testing;

@@ -7,11 +7,12 @@ use lib '../../pm';
 use webutil;
 use validate;
 use frcapi;
+use postbody;
 
 my $webutil = webutil->new;
 my $validate = validate->new($webutil);
 my $frcapi = frcapi->new;
-my $cgi = CGI->new;
+my $cgi = postbody->new->cgi();
 my $year = $cgi->param('year') || $cgi->param('season');
 
 $validate->validateYear($year);

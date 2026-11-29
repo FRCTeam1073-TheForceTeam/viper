@@ -11,7 +11,7 @@ import java.sql.ResultSet;
 import java.util.regex.Matcher;
 
 /** /admin/frc-api-event.cgi: fetch one event's FRC API data into apijson, then redirect. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/frc-api-event.cgi")
 public class FrcEventServlet extends ViperServlet {
 	static final String CREDENTIALS_HELP = "FRC_API_USER=\"myusername\"\nFRC_API_TOKEN=\"myapitoken\"\n\n"

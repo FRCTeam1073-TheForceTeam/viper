@@ -13,7 +13,7 @@ import java.sql.ResultSet;
 import java.util.regex.Matcher;
 
 /** /admin/photo-edit.cgi: rotate or delete one team photo (DB mode). Rotation uses jpegtran, as the Perl does. */
-@MultipartConfig
+@MultipartConfig(maxFileSize = PostBody.MAX_BYTES, maxRequestSize = PostBody.MAX_BYTES)
 @WebServlet("/admin/photo-edit.cgi")
 public class PhotoEditServlet extends ViperServlet {
 	@Override

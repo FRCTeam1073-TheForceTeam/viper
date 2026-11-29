@@ -30,7 +30,7 @@
 			<a class="button primary" id=downloadImages data-i18n=with_images_download_link></a>
 
 			<p data-i18n=with_images_transfer_description></p>
-			<form method=POST action=https://example.viperscout.com/admin/import.cgi>
+			<form method=POST action=https://example.viperscout.com/admin/import.cgi enctype=multipart/form-data>
 				<input class=siteInput placeholder=example.viperscout.com required=1 pattern='^((https?:\/\/)?)([a-zA-Z0-9\-\.\:]+)(\/?)$'>
 				<ul class=hostOptions></ul>
 				<input name=json id=transferJsonImages type=hidden>
@@ -47,7 +47,7 @@
 			<a class="button primary" id=downloadData data-i18n=without_images_download_link></a>
 
 			<p data-i18n=without_images_transfer_description></p>
-			<form method=POST action=https://example.viperscout.com/admin/import.cgi>
+			<form method=POST action=https://example.viperscout.com/admin/import.cgi enctype=multipart/form-data>
 				<input class=siteInput placeholder=example.viperscout.com required=1 pattern='^((https?:\/\/)?)([a-z]+(:[^:@]+)?@)?([a-zA-Z0-9\-\.\:]+)(\/?)$'>
 				<ul class=hostOptions></ul>
 				<input name=json id=transferJsonData type=hidden>

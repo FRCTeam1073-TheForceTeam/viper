@@ -1,13 +1,10 @@
 package com.viperscout.viper;
 
-import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.Part;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -24,12 +21,18 @@ import java.util.regex.Matcher;
  * Each image is resized with ImageMagick (convert), like the Perl, and saved in the images table.
  */
 @WebServlet("/scout/photos.cgi")
-@MultipartConfig
 public class PhotosServlet extends ViperServlet {
 
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
-		String season = param(req, "season");
+		try (PostBody body = PostBody.read(req, maxUploadBytes())) {
+			save(req, resp, body);
+		}
+	}
+
+	private void save(HttpServletRequest req, HttpServletResponse resp, PostBody body) throws Exception {
+		PostBody.Part seasonPart = body.field("season");
+		String season = seasonPart == null ? null : seasonPart.text();
 		ParamaterValidator.validateSeason(season);
 
 		Db db = db();
@@ -37,8 +40,8 @@ public class PhotosServlet extends ViperServlet {
 
 		// Team fields in the order they were posted, once each.
 		Set<String> names = new LinkedHashSet<>();
-		for (Part p : req.getParts()) {
-			names.add(p.getName());
+		for (PostBody.Part p : body.parts()) {
+			names.add(p.name());
 		}
 
 		List<String> teams = new ArrayList<>();
@@ -49,11 +52,11 @@ public class PhotosServlet extends ViperServlet {
 			boolean success = false;
 			for (String suffix : new String[] {"", "-top"}) {
 				String param = team + suffix;
-				Part part = req.getPart(param);
-				if (part == null || part.getSubmittedFileName() == null) {
+				PostBody.Part part = body.part(param);
+				if (part == null || !part.isFile()) {
 					continue; // not a file upload
 				}
-				String type = part.getContentType();
+				String type = part.contentType();
 				ParamaterValidator.validateImageType(type);
 				byte[] image = resize(part);
 				Matcher m = ParamaterValidator.TEAM_VIEW.matcher(param);
@@ -79,25 +82,20 @@ public class PhotosServlet extends ViperServlet {
 	}
 
 	/** convert "in" -auto-orient -resize 1000x1000 "out", then return the output bytes. */
-	static byte[] resize(Part part) throws IOException, InterruptedException {
-		Path in = Files.createTempFile("viperin", ".img");
+	static byte[] resize(PostBody.Part part) throws IOException, InterruptedException {
 		Path out = Files.createTempFile("viperout", ".jpg");
 		try {
-			try (InputStream src = part.getInputStream()) {
-				Files.copy(src, in, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-			}
 			Files.delete(out); // convert creates the output; the Perl only names it
-			Process p = new ProcessBuilder("convert", in.toString(), "-auto-orient", "-resize", "1000x1000", out.toString())
-				.redirectErrorStream(true).start();
+			Process p = new ProcessBuilder("convert", part.path().toString(), "-auto-orient", "-resize", "1000x1000",
+				out.toString()).redirectErrorStream(true).start();
 			p.getInputStream().readAllBytes();
 			p.waitFor();
 			if (!Files.exists(out)) {
 				// The Perl dies in read_file here, which is a 500.
-				throw new IOException("convert produced no image for " + part.getSubmittedFileName());
+				throw new IOException("convert produced no image for " + part.fileName());
 			}
 			return Files.readAllBytes(out);
 		} finally {
-			Files.deleteIfExists(in);
 			Files.deleteIfExists(out);
 		}
 	}
