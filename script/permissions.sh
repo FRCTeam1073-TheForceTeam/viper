@@ -2,6 +2,12 @@
 
 set -e
 
+# On Windows there is no www-data group to give access to, and XAMPP's Apache can already write these files.
+if [[ "$OSTYPE" == msys* || "$OSTYPE" == cygwin* ]]
+then
+	exit 0
+fi
+
 if which sudo &> /dev/null
 then
 	mkdir -p www/data

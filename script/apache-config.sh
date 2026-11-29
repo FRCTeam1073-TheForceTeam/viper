@@ -44,7 +44,8 @@ APACHE_DIR_CONF=${APACHE_DIR_CONF/#\/c\//C:\/}
 "`dirname "$0"`/apache-vhost.sh" > $TMPCONF
 
 SUDO=""
-if which sudo &> /dev/null
+# Windows has its own sudo command, which is disabled by default and is not needed here.
+if [[ "$OSTYPE" != msys* && "$OSTYPE" != cygwin* ]] && which sudo &> /dev/null
 then
 	SUDO=sudo
 fi
