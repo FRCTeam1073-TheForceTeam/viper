@@ -4,7 +4,8 @@
 
 1. [GitHub Desktop](https://desktop.github.com/) -- Use it for checking out the code.
 2. [Git for Windows](https://gitforwindows.org/) -- Bash is needed including all Linux compatibility options (check the box for replacing "find".)
-3. [XAMPP](https://www.apachefriends.org/download.html) -- Make sure to include the "Perl" option during the install, all the other check marks are optional. It **must** be installed into `C:\XAMPP` to work, do not change this default setting.
+
+The installation script installs [XAMPP](https://www.apachefriends.org/download.html) with `winget` if `C:\XAMPP` does not exist. The `winget` package is XAMPP 8.2. To use a newer version, install it yourself first: include the "Perl" option during the install (all the other check marks are optional), and install into `C:\XAMPP`. It **must** be installed there to work.
 
 ## Instructions
 
@@ -12,7 +13,7 @@
 2. Open Git Bash to get a bash command line.
    1. Change to the viper directory: `cd Documents/GitHub/viper`
    1. Run the installation script: `./script/install.sh`
-      - It will start by installing software dependencies (like Apache).
+      - It will start by installing software dependencies (like Apache). Windows may ask you to allow the XAMPP installer to make changes.
       - It downloads the Perl module `HTTP::MultiPartParser` from CPAN, so it needs an internet connection.
       - Then it will create a configuration file: `local.conf`.
       - See the [example configuration file](../script/example.conf) for a preview.
