@@ -131,17 +131,63 @@ do
 	fi
 done
 
+# Where XAMPP is installed on Windows, and the command that shows the session's rights there.
+# Both can be set in the environment, for testing.
+XAMPP_DIR=${XAMPP_DIR:-/c/xampp}
+WHOAMI=${WHOAMI:-/c/Windows/System32/whoami.exe}
+
 if [ "$RELOAD_NEEDED" == "1" ]
 then
 	if which service &> /dev/null
 	then
 		$SUDO service apache2 reload
 		echo "Webserver configuration reloaded"
-	elif [ -e /c/xampp/xampp_stop.exe ]
+	elif [ -e "$XAMPP_DIR/apache/bin/httpd.exe" ]
 	then
-		/c/xampp/xampp_stop.exe || true
-		/c/xampp/xampp_start.exe
-		echo "Webserver configuration reloaded"
+		# Windows: run Apache as a service, which starts with Windows without anyone logging in.
+		HTTPD="$XAMPP_DIR/apache/bin/httpd.exe"
+		SERVICE=Apache2.4
+		# Stops here, leaving Apache as it is, if the configuration has an error.
+		"$HTTPD" -t
+		# Managing services needs an elevated session, which has the high integrity level.
+		if ! "$WHOAMI" //groups | grep -q S-1-16-12288
+		then
+			echo "Setting up the Apache service needs administrator rights."
+			echo "Run this script again from Git Bash opened with \"Run as administrator\","
+			echo "or over SSH with an administrator account."
+			exit 1
+		fi
+		if sc query $SERVICE &> /dev/null
+		then
+			net stop $SERVICE &> /dev/null || true
+		fi
+		# Stop any copy running outside of the service, such as one started from XAMPP.
+		taskkill //F //IM httpd.exe &> /dev/null || true
+		if ! sc query $SERVICE &> /dev/null
+		then
+			"$HTTPD" -k install -n $SERVICE
+		fi
+		sc config $SERVICE start= auto > /dev/null
+		if ! net start $SERVICE
+		then
+			echo "The Apache service did not start. See $XAMPP_DIR/apache/logs/error.log"
+			exit 1
+		fi
+		# Any HTTP status shows that Apache is answering.
+		if ! RESPONSE=`curl -sS -I --max-time 10 --retry 5 --retry-connrefused http://localhost/`
+		then
+			echo "Apache is not answering. See $XAMPP_DIR/apache/logs/error.log"
+			exit 1
+		fi
+		echo "Apache is running as the $SERVICE service: ${RESPONSE%%$'\n'*}"
+
+		# Let other devices connect. The rule is added only once, since netsh would add duplicates.
+		FIREWALL_RULE=Viper-Apache
+		if ! netsh advfirewall firewall show rule name=$FIREWALL_RULE &> /dev/null
+		then
+			echo "Allowing web connections through the Windows firewall"
+			netsh advfirewall firewall add rule name=$FIREWALL_RULE dir=in action=allow protocol=TCP localport=80,443
+		fi
 	else
 		echo "Could not find a command to restart web server"
 		exit 1

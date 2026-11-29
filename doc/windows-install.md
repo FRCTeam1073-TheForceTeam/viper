@@ -10,11 +10,13 @@ The installation script installs [XAMPP](https://www.apachefriends.org/download.
 ## Instructions
 
 1. Use GitHub Desktop to clone `https://github.com/FRCTeam1073-TheForceTeam/viper.git`. By default it goes in `Documents\GitHub\viper`, which is a fine location.
-2. Open Git Bash to get a bash command line.
+2. Open Git Bash with "Run as administrator" to get a bash command line. Connecting over SSH with an administrator account works too.
    1. Change to the viper directory: `cd Documents/GitHub/viper`
    1. Run the installation script: `./script/install.sh`
       - It will start by installing software dependencies (like Apache). Windows may ask you to allow the XAMPP installer to make changes.
       - It downloads the Perl module `HTTP::MultiPartParser` from CPAN, so it needs an internet connection.
+      - It runs Apache as the `Apache2.4` Windows service, which starts with Windows. This step needs the administrator rights.
+      - It adds the `Viper-Apache` Windows firewall rule, so that other devices can connect on ports 80 and 443. This applies on every network that the computer joins.
       - Then it will create a configuration file: `local.conf`.
       - See the [example configuration file](../script/example.conf) for a preview.
    1. Edit the file: `edit local.conf`
