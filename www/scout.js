@@ -1662,9 +1662,12 @@ $(document).ready(function(){
 
 function resetSequentialInputSeries(){
 	$('.sequential-input-series textarea,.sequential-input-series input[type="text"]').each(function(){
-		var name = $(this).attr('name'),
-		n = /[0-9]/.exec(name),
-		next = name.replace(n,parseInt(n)+1)
+		var name = $(this).attr('name')
+		// Inputs without a name, or without a number in it, have no next input in the series
+		if (!name) return
+		var n = /[0-9]/.exec(name)
+		if (!n) return
+		var next = name.replace(n,parseInt(n)+1)
 		$('textarea[name='+next+'],input[name='+next+']').closest('.sequential-input-series').toggle($(this).val()!="")
 	})
 }
