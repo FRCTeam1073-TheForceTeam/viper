@@ -3,12 +3,12 @@
 # Builds the Java backend, deploys it to Tomcat, and installs the configuration it reads.
 # install.sh runs this only when TOMCAT_BACKEND_URL is set in local.conf.
 #
-#   local.conf                -> $VIPER_CONF_DIR/local.conf (default /etc/viper), readable by the Tomcat group
+#   local.conf                -> $VIPER_CONF_DIR/local.conf (default /etc/viper), world-readable
 #   java/target/viper.war     -> $TOMCAT_WEBAPPS/viper.war  (served at /viper)
 #
 # Tomcat deploys a WAR dropped into its webapps directory without a restart. This script waits
 # for Tomcat's log to report the deployment, so the install only succeeds once the backend is live.
-# Settings: TOMCAT_WEBAPPS, TOMCAT_LOG and TOMCAT_GROUP come from local.conf.
+# Settings: TOMCAT_WEBAPPS and TOMCAT_LOG come from local.conf.
 # VIPER_CONF_DIR and SUDO can be set in the environment, for testing.
 
 set -e
@@ -44,7 +44,6 @@ fi
 
 VIPER_CONF_DIR=${VIPER_CONF_DIR:-/etc/viper}
 TOMCAT_WEBAPPS=${TOMCAT_WEBAPPS:-/var/lib/tomcat10/webapps}
-TOMCAT_GROUP=${TOMCAT_GROUP:-tomcat10}
 TOMCAT_LOG=${TOMCAT_LOG:-/var/log/tomcat10/catalina.out}
 TOMCAT_WAIT=${TOMCAT_WAIT:-120}
 
@@ -81,13 +80,7 @@ CONF_TMP=`mktemp`
 cp local.conf $CONF_TMP
 echo "WWW_DIR=\"`pwd`/www\"" >> $CONF_TMP
 $SUDO mkdir -p "$VIPER_CONF_DIR"
-$SUDO install -m 640 $CONF_TMP "$VIPER_CONF_DIR/local.conf"
-if ! getent group "$TOMCAT_GROUP" > /dev/null 2>&1
-then
-	echo "Group $TOMCAT_GROUP not found. Set TOMCAT_GROUP in local.conf to the group Tomcat runs as."
-	exit 1
-fi
-$SUDO chgrp "$TOMCAT_GROUP" "$VIPER_CONF_DIR/local.conf"
+$SUDO install -m 644 $CONF_TMP "$VIPER_CONF_DIR/local.conf"
 rm -f $CONF_TMP
 echo "Installed $VIPER_CONF_DIR/local.conf"
 

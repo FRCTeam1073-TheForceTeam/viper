@@ -19,9 +19,10 @@ then
 		exit 1
 	fi
 	./script/java-install.sh
+else
+	./script/cgi-setup.sh
 fi
 ./script/htaccess-setup.sh
-./script/cgi-setup.sh
 ./script/permissions.sh
 ./script/apache-config.sh
 ./script/static-ip-enable.sh

@@ -12,7 +12,6 @@ setting `TOMCAT_BACKEND_URL` in `local.conf`.
 TOMCAT_BACKEND_URL="http://127.0.0.1:8080/viper"
 TOMCAT_WEBAPPS="/var/lib/tomcat10/webapps"
 TOMCAT_LOG="/var/log/tomcat10/catalina.out"
-TOMCAT_GROUP="tomcat10"   # the group Tomcat runs as
 ```
 
 Then run `./script/install.sh`. With `TOMCAT_BACKEND_URL` set, it:
@@ -21,8 +20,8 @@ Then run `./script/install.sh`. With `TOMCAT_BACKEND_URL` set, it:
 2. builds `java/target/viper.war` and deploys it to `TOMCAT_WEBAPPS` as `viper.war`. Tomcat
    picks it up without a restart, and the script waits until `TOMCAT_LOG` shows the
    deployment has finished (`java-install.sh`);
-3. writes `/etc/viper/local.conf` from the repo's `local.conf`, plus `WWW_DIR`, readable by
-   `TOMCAT_GROUP` (mode 640);
+3. writes `/etc/viper/local.conf` from the repo's `local.conf`, plus `WWW_DIR`, mode 644. The
+   file holds the MySQL password, so any user on the machine can read it;
 4. generates the Apache virtual host with the proxy routes and enables `proxy` and
    `proxy_http` (`apache-config.sh`, using `apache-vhost.sh`).
 
