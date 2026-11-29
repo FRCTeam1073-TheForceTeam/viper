@@ -14,9 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 
 /**
-	* Replays cases recorded from the real pm/csv.pm (src/test/resources/csv-golden.txt).
-	* Regenerate with the Perl script in the parity notes if pm/csv.pm changes on purpose.
-	*/
+ * Replays cases recorded from the real pm/csv.pm (src/test/resources/csv-golden.txt).
+ * Regenerate with the Perl script in the parity notes if pm/csv.pm changes on purpose.
+ */
 class CsvGoldenTest {
 
 	record Case(String name, boolean includeEvent, List<List<String>> rows, String expected) {

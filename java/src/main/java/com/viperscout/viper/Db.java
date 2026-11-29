@@ -44,9 +44,9 @@ public final class Db implements AutoCloseable {
 	}
 
 	/**
-		* Site for this request, as db.pm getSite. httpHost is the Host header (for DB_SITE_NAME="*").
-		* Falls back to the VIPER_DB_SITE environment variable, like the CGI scripts.
-		*/
+	 * Site for this request, as db.pm getSite. httpHost is the Host header (for DB_SITE_NAME="*").
+	 * Falls back to the VIPER_DB_SITE environment variable, like the CGI scripts.
+	 */
 	public String site(String httpHost) {
 		return config.getSite(httpHost, System.getenv("VIPER_DB_SITE"));
 	}
@@ -65,11 +65,11 @@ public final class Db implements AutoCloseable {
 	}
 
 	/**
-		* Port of db::upsert. Runs INSERT ... ON DUPLICATE KEY UPDATE. If the row has a
-		* "modified" field, other fields are only overwritten when the new modified >= old.
-		* Unknown columns on season scouting/pit/subjective tables are added as VARCHAR(256).
-		* The caller owns the transaction (AutoCommit is off) and must commit.
-		*/
+	 * Port of db::upsert. Runs INSERT ... ON DUPLICATE KEY UPDATE. If the row has a
+	 * "modified" field, other fields are only overwritten when the new modified >= old.
+	 * Unknown columns on season scouting/pit/subjective tables are added as VARCHAR(256).
+	 * The caller owns the transaction (AutoCommit is off) and must commit.
+	 */
 	public void upsert(Connection conn, String site, String table, Map<String, Object> input) throws SQLException {
 		// Copy, drop the blank key, force site (apijson is shared across sites).
 		java.util.LinkedHashMap<String, Object> data = new java.util.LinkedHashMap<>(input);

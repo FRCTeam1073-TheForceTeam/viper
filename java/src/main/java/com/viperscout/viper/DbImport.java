@@ -65,9 +65,9 @@ public final class DbImport {
 	}
 
 	/**
-		* importCsvFile: optionally delete the event's rows first, then upsert every row. An empty
-		* modified/created value is dropped so the column default applies, as in the Perl.
-		*/
+	 * importCsvFile: optionally delete the event's rows first, then upsert every row. An empty
+	 * modified/created value is dropped so the column default applies, as in the Perl.
+	 */
 	static void importCsvFile(Db db, Connection c, String site, String file, String contents, boolean shouldDelete)
 			throws SQLException {
 		String[] et = eventAndTable(file);

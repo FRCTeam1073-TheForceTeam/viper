@@ -12,10 +12,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
-	* Port of pm/csv.pm. Deliberately bug-compatible: no quote handling, and toString
-	* has the same empty-leading-cell behavior as the Perl, so output matches byte for byte.
-	* Null cells represent undef in Perl.
-	*/
+ * Port of pm/csv.pm. Deliberately bug-compatible: no quote handling, and toString
+ * has the same empty-leading-cell behavior as the Perl, so output matches byte for byte.
+ * Null cells represent undef in Perl.
+ */
 public final class Csv {
 	private static final Pattern FIRST_NUMBER = Pattern.compile("(\\d+)");
 	private static final Pattern MATCH_NAME = Pattern.compile("^([0-9]*)(pm|qm|p|qf|sf|f)([0-9]+)");
@@ -36,9 +36,9 @@ public final class Csv {
 	}
 
 	/**
-		* Perl: map { [ split(/,/, $_, -1) ] } split(/[\r\n]+/, $text). Trailing empty lines are dropped as
-		* Perl's split does. An empty line becomes an empty row.
-		*/
+	 * Perl: map { [ split(/,/, $_, -1) ] } split(/[\r\n]+/, $text). Trailing empty lines are dropped as
+	 * Perl's split does. An empty line becomes an empty row.
+	 */
 	public static List<List<String>> splitRows(String text) {
 		List<String> lines = new ArrayList<>(Arrays.asList(text.split("[\\r\\n]+", -1)));
 		while (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) {

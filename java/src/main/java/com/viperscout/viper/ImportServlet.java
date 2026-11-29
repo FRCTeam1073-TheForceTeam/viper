@@ -16,10 +16,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
-	* /admin/import.cgi (DB mode): imports a JSON map of { "data/<file>": "<contents or data: URL>" }.
-	* Streams an HTML progress page. The JSON is read in 8192-character chunks and parsed by a small
-	* state machine, the same as the Perl, so chunk boundaries behave the same way.
-	*/
+ * /admin/import.cgi (DB mode): imports a JSON map of { "data/<file>": "<contents or data: URL>" }.
+ * Streams an HTML progress page. The JSON is read in 8192-character chunks and parsed by a small
+ * state machine, the same as the Perl, so chunk boundaries behave the same way.
+ */
 @MultipartConfig
 @WebServlet("/admin/import.cgi")
 public class ImportServlet extends ViperServlet {

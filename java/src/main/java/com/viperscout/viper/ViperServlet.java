@@ -10,9 +10,9 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
-	* Base for the CGI-compatible servlets. Mirrors the CGI conventions: webutil errors are
-	* returned with their status, and an unexpected failure (a Perl die) becomes a 500.
-	*/
+ * Base for the CGI-compatible servlets. Mirrors the CGI conventions: webutil errors are
+ * returned with their status, and an unexpected failure (a Perl die) becomes a 500.
+ */
 public abstract class ViperServlet extends HttpServlet {
 	private static final Logger LOG = Logger.getLogger(ViperServlet.class.getName());
 
@@ -44,9 +44,9 @@ public abstract class ViperServlet extends HttpServlet {
 	}
 
 	/**
-		* The host the browser asked for. Apache sends it as X-Forwarded-Host, because a proxied request
-		* carries the backend's host instead. Apache sets that header itself, so a client cannot forge it.
-		*/
+	 * The host the browser asked for. Apache sends it as X-Forwarded-Host, because a proxied request
+	 * carries the backend's host instead. Apache sets that header itself, so a client cannot forge it.
+	 */
 	protected static String host(HttpServletRequest req) {
 		String forwarded = req.getHeader("X-Forwarded-Host");
 		if (forwarded == null || forwarded.isEmpty()) {

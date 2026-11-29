@@ -9,10 +9,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 
 /**
-	* /season-scouting.cgi?season= (or year=): all scouting rows for a season as one CSV.
-	* The Perl version merges files, which only exists in file mode. The DB version queries the
-	* season's scouting table, which holds the same rows as the file.cgi combined.scouting path.
-	*/
+ * /season-scouting.cgi?season= (or year=): all scouting rows for a season as one CSV.
+ * The Perl version merges files, which only exists in file mode. The DB version queries the
+ * season's scouting table, which holds the same rows as the file.cgi combined.scouting path.
+ */
 @WebServlet("/season-scouting.cgi")
 public class SeasonScoutingServlet extends ViperServlet {
 	@Override

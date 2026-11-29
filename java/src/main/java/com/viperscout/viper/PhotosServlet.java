@@ -20,9 +20,9 @@ import java.util.Set;
 import java.util.regex.Matcher;
 
 /**
-	* /scout/photos.cgi (DB mode): team photos as multipart file fields named <team> or <team>-top.
-	* Each image is resized with ImageMagick (convert), like the Perl, and saved in the images table.
-	*/
+ * /scout/photos.cgi (DB mode): team photos as multipart file fields named <team> or <team>-top.
+ * Each image is resized with ImageMagick (convert), like the Perl, and saved in the images table.
+ */
 @WebServlet("/scout/photos.cgi")
 @MultipartConfig
 public class PhotosServlet extends ViperServlet {

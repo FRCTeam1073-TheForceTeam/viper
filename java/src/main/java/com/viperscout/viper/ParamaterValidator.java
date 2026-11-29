@@ -13,10 +13,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
-	* Request parameter validation for all servlets. The validate methods throw ValidationException,
-	* which becomes a 400 response. pm/validate.pm is the Perl copy: titles and help text must stay
-	* identical in both, and both test suites should change together.
-	*/
+ * Request parameter validation for all servlets. The validate methods throw ValidationException,
+ * which becomes a 400 response. pm/validate.pm is the Perl copy: titles and help text must stay
+ * identical in both, and both test suites should change together.
+ */
 final class ParamaterValidator {
 	/** A season: 2000-2099, optionally followed by a -NN suffix (e.g. 2026 or 2026-01). */
 	static final Pattern SEASON = Pattern.compile("^20[0-9]{2}(-[0-9]{2})?$");
@@ -88,9 +88,9 @@ final class ParamaterValidator {
 	}
 
 	/**
-		* The common check: the value was given and matches the pattern. The name completes the title,
-		* as in "Missing season" or "Malformed season". Returns the successful matcher for its groups.
-		*/
+	 * The common check: the value was given and matches the pattern. The name completes the title,
+	 * as in "Missing season" or "Malformed season". Returns the successful matcher for its groups.
+	 */
 	private static Matcher require(String value, Pattern pattern, String name) throws ValidationException {
 		if (value == null || value.isEmpty()) {
 			throw new ValidationException("Missing " + name, null);
@@ -254,9 +254,9 @@ final class ParamaterValidator {
 	}
 
 	/**
-		* A data row of upload.cgi must follow a header row and be the same size.
-		* The columns are the header names mapped to their index, or null before any header row.
-		*/
+	 * A data row of upload.cgi must follow a header row and be the same size.
+	 * The columns are the header names mapped to their index, or null before any header row.
+	 */
 	static void validateUploadRow(Map<String, Integer> columns, List<String> row) throws ValidationException {
 		if (columns == null) {
 			throw new ValidationException("Didn't find a header row starting with 'event' before other data", null);

@@ -16,9 +16,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
-	* /file.cgi?file=: the DB-mode file server. Apache rewrites /data/*.csv|json|jpg and the
-	* local.* / background.png / logo.png files here. Dispatch order matches file.cgi.
-	*/
+ * /file.cgi?file=: the DB-mode file server. Apache rewrites /data/*.csv|json|jpg and the
+ * local.* / background.png / logo.png files here. Dispatch order matches file.cgi.
+ */
 @WebServlet("/file.cgi")
 public class FileServlet extends ViperServlet {
 	static final Pattern LOCAL_JS = Pattern.compile("local\\.js$");

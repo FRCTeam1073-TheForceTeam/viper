@@ -6,9 +6,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
-	* Port of webutil::notfound: a 404 with a tiny HTML body. The body is written as bytes so
-	* Tomcat does not add a charset parameter, which would differ from the Perl Content-Type.
-	*/
+ * Port of webutil::notfound: a 404 with a tiny HTML body. The body is written as bytes so
+ * Tomcat does not add a charset parameter, which would differ from the Perl Content-Type.
+ */
 final class NotFound {
 	private NotFound() {
 	}

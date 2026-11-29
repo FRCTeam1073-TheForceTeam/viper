@@ -4,9 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
 /**
-	* Decodes base64 the way MIME::Base64::decode_base64 does: characters outside the alphabet are ignored,
-	* and a trailing partial group is handled without error.
-	*/
+ * Decodes base64 the way MIME::Base64::decode_base64 does: characters outside the alphabet are ignored,
+ * and a trailing partial group is handled without error.
+ */
 final class Base64Lenient {
 	private Base64Lenient() {
 	}

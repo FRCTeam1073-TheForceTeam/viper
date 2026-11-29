@@ -9,9 +9,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
-	* Reads local.conf the same way pm/db.pm getConfig does:
-	* lines of the form KEY="value" or KEY=value (uppercase keys).
-	*/
+ * Reads local.conf the same way pm/db.pm getConfig does:
+ * lines of the form KEY="value" or KEY=value (uppercase keys).
+ */
 public final class Config {
 	private static final Pattern LINE = Pattern.compile("^([A-Z_]+)\\s*=\\s*\"?([^\"\\r\\n]+)\"?$", Pattern.MULTILINE);
 	private static final String DEFAULT_PATH = "/etc/viper/local.conf";

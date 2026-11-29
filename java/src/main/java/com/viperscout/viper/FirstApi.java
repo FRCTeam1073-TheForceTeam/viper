@@ -15,9 +15,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
-	* Port of pm/frcapi.pm and pm/ftcapi.pm: fetches FIRST API resources and stores each one as an apijson row.
-	* The prefix ("FRC" or "FTC") selects the local.conf keys: <PREFIX>_API_USER, _API_TOKEN, _API_BASE, _API_DELAY.
-	*/
+ * Port of pm/frcapi.pm and pm/ftcapi.pm: fetches FIRST API resources and stores each one as an apijson row.
+ * The prefix ("FRC" or "FTC") selects the local.conf keys: <PREFIX>_API_USER, _API_TOKEN, _API_BASE, _API_DELAY.
+ */
 final class FirstApi {
 	static final String FRC_DEFAULT_BASE = "https://frc-api.firstinspires.org/v3.0";
 	static final String FTC_DEFAULT_BASE = "https://ftc-api.firstinspires.org/v2.0";

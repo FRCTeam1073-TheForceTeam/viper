@@ -15,11 +15,11 @@ import java.util.Map;
 import java.util.regex.Matcher;
 
 /**
-	* /scout/upload.cgi (DB mode): scouting, pit and subjective CSV rows plus base64 JPEG photos.
-	* Order matches the Perl: validate every CSV row first, then save photos, then write each type.
-	* Keeps two Perl quirks: rows of an event all use the last header seen for that event, and the
-	* redirect lists saved keys.
-	*/
+ * /scout/upload.cgi (DB mode): scouting, pit and subjective CSV rows plus base64 JPEG photos.
+ * Order matches the Perl: validate every CSV row first, then save photos, then write each type.
+ * Keeps two Perl quirks: rows of an event all use the last header seen for that event, and the
+ * redirect lists saved keys.
+ */
 @WebServlet("/scout/upload.cgi")
 @MultipartConfig
 public class UploadServlet extends ViperServlet {

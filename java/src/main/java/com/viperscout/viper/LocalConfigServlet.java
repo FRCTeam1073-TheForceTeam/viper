@@ -11,9 +11,9 @@ import java.sql.ResultSet;
 import java.util.List;
 
 /**
-	* /admin/local-config.cgi (POST): rewrites the var lines of the site's local.js. Like the Perl, it does not
-	* write analyticsOptOut, and each var line has no semicolon.
-	*/
+ * /admin/local-config.cgi (POST): rewrites the var lines of the site's local.js. Like the Perl, it does not
+ * write analyticsOptOut, and each var line has no semicolon.
+ */
 @MultipartConfig
 @WebServlet("/admin/local-config.cgi")
 public class LocalConfigServlet extends ViperServlet {
