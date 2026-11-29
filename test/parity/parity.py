@@ -713,6 +713,20 @@ IMPORT_CASES = [
 	Case("import without an event name", "admin/import.cgi", method="POST",
 			body=form({"json": import_json({"data/2026/9999.jpg": "not really"})})[0],
 			content_type="application/x-www-form-urlencoded", writes=True),
+	# The season folder photos come last, as in an export, and must not replace the event name.
+	Case("import season folder with suffix", "admin/import.cgi", method="POST",
+			body=form({"json": import_json({
+				"/data/2026-27casf.pit.csv": "event,team,scouter\n2026-27casf,1073,Ann\n",
+				"/data/2026-27/1073.jpg": b64_data_url("image/jpeg", make_image("jpeg")),
+				"/data/2026-27/1073-top.jpg": b64_data_url("image/jpeg", make_image("jpeg")),
+			})})[0], content_type="application/x-www-form-urlencoded", writes=True),
+	# Only the data file types are tables that a file name may select. The valid file is still imported.
+	Case("import unknown csv types", "admin/import.cgi", method="POST",
+			body=form({"json": import_json({
+				"data/2026casf.sites.csv": "event,local_js\n2026casf,changed\n",
+				"data/2026casf.images.csv": "event,team\n2026casf,1073\n",
+				"data/2026casf.pit.csv": "event,team,scouter\n2026casf,1073,Ann\n"})})[0],
+			content_type="application/x-www-form-urlencoded", writes=True),
 	Case("import missing json", "admin/import.cgi", method="POST", body=b"",
 			content_type="application/x-www-form-urlencoded", writes=True),
 ]
@@ -805,6 +819,8 @@ VALIDATION_CASES = [
 	rejected("playoffs alliances extra newline", "admin/playoffs.cgi",
 			{"event": "2026casf", "alliancesCsv": alliances_csv() + "\n"}),
 	rejected("edit event with newline", "admin/edit.cgi", {"file": "2026casf.pit.csv\n", "csv": "x"}),
+	rejected("edit unknown csv type", "admin/edit.cgi", {"file": "2026casf.sites.csv", "csv": "event\n2026casf\n"}),
+	rejected("edit delete unknown csv type", "admin/edit.cgi", {"file": "2026casf.sites.csv", "delete": "1"}),
 	rejected("photo-edit missing file", "admin/photo-edit.cgi", {}),
 	rejected("delete event missing id", "admin/delete-event.cgi", {}),
 	rejected("stats config missing season", "admin/stats-config.cgi", {}),

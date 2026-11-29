@@ -154,8 +154,12 @@ subtest 'fileName' => sub {
 };
 
 subtest 'csvFileName' => sub {
-	passesEach('validateCsvFileName', '2026casj.pit.csv');
+	passesEach('validateCsvFileName', map { "2026casj.$_.csv" } qw(scouting pit subjective event schedule alliances));
+	passes('validateCsvFileName', '2026-27usca.scouting.csv');
 	required('validateCsvFileName', 'file name', '0', '2026casj.csv', '../2026casj.pit.csv', "2026casj.pit.csv\n");
+	# Only the data file types, so that a file name cannot select any other table.
+	malformed('validateCsvFileName', 'Malformed file name',
+		map { "2026casj.$_.csv" } qw(sites images siteconf apijson other pitx xpit PIT));
 };
 
 subtest 'dataCsvFileName' => sub {
@@ -195,8 +199,12 @@ subtest 'apiFileName' => sub {
 };
 
 subtest 'importPath' => sub {
-	ok($validate->isImportPath($_), "isImportPath(".show($_).")") foreach ('data/2026casj.pit.csv', '/data/2026/1678.jpg', 'data/a.json');
-	ok(!$validate->isImportPath($_), "not isImportPath(".show($_).")") foreach (undef, '', 'data/../x.csv', 'data/2026casj.pit.exe', 'x/a.csv', "data/a.json\n");
+	ok($validate->isImportPath($_), "isImportPath(".show($_).")") foreach ('data/2026casj.pit.csv', '/data/2026/1678.jpg', 'data/a.json',
+		'/data/2026/2026-27usca.scouting.csv', 'data/2026-27/1678.jpg', '/data/2026-27/1678-top.jpg', map { "data/2026casj.$_.csv" } qw(scouting subjective event schedule alliances));
+	ok(!$validate->isImportPath($_), "not isImportPath(".show($_).")") foreach (undef, '', 'data/../x.csv', 'data/2026casj.pit.exe', 'x/a.csv', "data/a.json\n",
+		'data/2026casj.sites.csv', 'data/2026casj.images.csv', 'data/2026casj.pitx.csv', 'data/2026casj.x.pit.csv',
+		'data/sites.csv', 'data/2026/lovat.csv', 'data/casj.pit.csv', "data/2026casj.pit.csv\n",
+		'data/2026-/1678.jpg', 'data/2026-2/1678.jpg', 'data/2026-277/1678.jpg', 'data/2026-27-28/1678.jpg');
 };
 
 subtest 'csv' => sub {

@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 /** Port of pm/dbimport.pm: file-style operations (<event>.<type>.csv, images, sites) as DB operations. */
 public final class DbImport {
 	private static final Pattern EVENT_FILE = Pattern.compile(
-		"^(?:.*/)?(20[0-9]+(?:-[0-9]{2})?)([^.]+)\\.([^.]+)\\.csv$");
+		"^(?:.*/)?(20[0-9]+(?:-[0-9]{2})?)([^.]+)\\.(" + ParamaterValidator.CSV_TYPE + ")\\.csv$");
 	private static final Pattern SEASON_TABLE_TYPE = Pattern.compile("^scouting|pit|subjective$");
 	private static final Pattern IMAGE_FILE = Pattern.compile(
 		"^(?:.*/)?(20[0-9]+(?:-[0-9]{2})?)/([0-9]+)(?:-([a-z]+))?\\.jpg$");
@@ -20,7 +20,10 @@ public final class DbImport {
 	private DbImport() {
 	}
 
-	/** Returns {event, table} for a file name such as "2026casf.scouting.csv". */
+	/**
+	 * Returns {event, table} for a file name such as "2026casf.scouting.csv". Throws
+	 * IllegalArgumentException for any other type, so that a file name cannot select another table.
+	 */
 	static String[] eventAndTable(String file) {
 		Matcher m = EVENT_FILE.matcher(file);
 		if (!m.matches()) {

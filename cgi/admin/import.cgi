@@ -255,8 +255,8 @@ sub processKeyValuePairs {
 						$errorCount++;
 						flushProgress($fileName, "error", "Invalid file path");
 					} else {
-						# Extract event name
-						if ($fileName =~ /data\/(20[0-9]{2}[a-z0-9\-]+)/) {
+						# Extract event name. A name followed by a slash is a season folder, such as data/2026-27/.
+						if ($fileName =~ /data\/(20[0-9]{2}[a-z0-9\-]++)(?!\/)/) {
 							$event = $1;
 						}
 

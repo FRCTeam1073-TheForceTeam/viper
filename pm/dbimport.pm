@@ -8,6 +8,7 @@ use Data::Dumper;
 use lib '.';
 use db;
 use csv;
+use validate;
 
 our $db = db->new();
 
@@ -23,9 +24,11 @@ sub getSite(){
 	return $dbimport::db->getSite();
 }
 
+# Dies for any other type than the data file types, so that a file name cannot select another table.
 sub getEventAndTable(){
 	my($self, $file) = @_;
-	my ($season, $event, $table) = $file =~ /^(?:.*\/)?(20[0-9]+(?:-[0-9]{2})?)([^\.]+)\.([^\.]+)\.csv$/;
+	my ($season, $event, $table) = $file =~ /^(?:.*\/)?(20[0-9]+(?:-[0-9]{2})?)([^\.]+)\.($validate::CSV_TYPE)\.csv$/;
+	die "Unexpected csv file name $file\n" if (!defined $table);
 	$event = "$season$event";
 	$season =~ s/\-/_/g;
 	$table = "$season$table" if ($table =~ /^scouting|pit|subjective$/);

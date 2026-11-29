@@ -153,9 +153,17 @@ class ParamaterValidatorTest {
 
 	@Test
 	void csvFileName() {
-		passes(ParamaterValidator::validateCsvFileName, "2026casj.pit.csv");
+		for (String type : new String[] {"scouting", "pit", "subjective", "event", "schedule", "alliances"}) {
+			passes(ParamaterValidator::validateCsvFileName, "2026casj." + type + ".csv");
+		}
+		passes(ParamaterValidator::validateCsvFileName, "2026-27usca.scouting.csv");
 		required(ParamaterValidator::validateCsvFileName, "file name",
 			"0", "2026casj.csv", "../2026casj.pit.csv", "2026casj.pit.csv\n");
+		// Only the data file types, so that a file name cannot select any other table.
+		for (String type : new String[] {"sites", "images", "siteconf", "apijson", "other", "pitx", "xpit", "PIT"}) {
+			String file = "2026casj." + type + ".csv";
+			fails("Malformed file name", file, () -> validateCsvFileName(file));
+		}
 	}
 
 	@Test
@@ -192,10 +200,16 @@ class ParamaterValidatorTest {
 
 	@Test
 	void importPath() {
-		for (String good : new String[] {"data/2026casj.pit.csv", "/data/2026/1678.jpg", "data/a.json"}) {
+		for (String good : new String[] {"data/2026casj.pit.csv", "/data/2026/1678.jpg", "data/a.json",
+				"/data/2026/2026-27usca.scouting.csv", "data/2026-27/1678.jpg", "/data/2026-27/1678-top.jpg",
+				"data/2026casj.scouting.csv", "data/2026casj.subjective.csv",
+				"data/2026casj.event.csv", "data/2026casj.schedule.csv", "data/2026casj.alliances.csv"}) {
 			assertTrue(isImportPath(good), good);
 		}
-		for (String bad : new String[] {null, "", "data/../x.csv", "data/2026casj.pit.exe", "x/a.csv", "data/a.json\n"}) {
+		for (String bad : new String[] {null, "", "data/../x.csv", "data/2026casj.pit.exe", "x/a.csv", "data/a.json\n",
+				"data/2026casj.sites.csv", "data/2026casj.images.csv", "data/2026casj.pitx.csv", "data/2026casj.x.pit.csv",
+				"data/sites.csv", "data/2026/lovat.csv", "data/casj.pit.csv", "data/2026casj.pit.csv\n",
+				"data/2026-/1678.jpg", "data/2026-2/1678.jpg", "data/2026-277/1678.jpg", "data/2026-27-28/1678.jpg"}) {
 			assertFalse(isImportPath(bad), "not an import path: " + bad);
 		}
 	}

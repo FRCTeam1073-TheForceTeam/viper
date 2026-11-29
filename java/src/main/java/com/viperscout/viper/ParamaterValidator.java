@@ -45,11 +45,13 @@ final class ParamaterValidator {
 	/** A CSV heading or statistic name. */
 	static final Pattern NAME = Pattern.compile("^[a-zA-Z0-9_\\-]+$");
 
+	/** The data file types. A CSV file name selects a database table, so no other type may be accepted. */
+	static final String CSV_TYPE = "(?:scouting|pit|subjective|event|schedule|alliances)";
 	/** An <event>.<type>.csv file name. */
-	static final Pattern CSV_FILE = Pattern.compile("^20[0-9]{2}[a-zA-Z0-9\\-]+\\.[a-z]+\\.csv$");
+	static final Pattern CSV_FILE = Pattern.compile("^20[0-9]{2}[a-zA-Z0-9\\-]+\\." + CSV_TYPE + "\\.csv$");
 	/** A CSV file served from /data/. Groups: season, event without the season, type. */
 	static final Pattern DATA_CSV_FILE = Pattern.compile(
-		"^(20[0-9]{2}(?:-[0-9]{2})?)([a-zA-Z0-9\\-]+)\\.(scouting|pit|subjective|event|schedule|alliances)\\.csv$");
+		"^(20[0-9]{2}(?:-[0-9]{2})?)([a-zA-Z0-9\\-]+)\\.(" + CSV_TYPE + ")\\.csv$");
 	/** A team photo, <season>/<team>[-<view>].jpg. Groups: season, team, view. */
 	static final Pattern PHOTO_FILE = Pattern.compile(
 		"^(20[0-9]{2}(?:-[0-9]{2})?)/([0-9]+)(?:-([a-z]+))?\\.jpg$");
@@ -57,9 +59,10 @@ final class ParamaterValidator {
 	static final Pattern SITE_CONF_FILE = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)/([a-z\\-]+)\\.json$");
 	/** An API data file, <event>.<name>.json. Groups: event, name. */
 	static final Pattern API_FILE = Pattern.compile("^(20[0-9]{2}[a-zA-Z0-9\\-]*)\\.([a-z0-9.]+)\\.json$");
-	/** A file path inside an import upload. */
+	/** A file path inside an import upload. A CSV file must be named <event>.<type>.csv. */
 	static final Pattern IMPORT_PATH = Pattern.compile(
-		"^/?data(/20[0-9]{2})?/([.a-zA-Z0-9\\-]+)\\.(json|csv|jpg|webp)$");
+		"^/?data(?:/20[0-9]{2}(?:-[0-9]{2})?)?/(?:[.a-zA-Z0-9\\-]+\\.(?:json|jpg|webp)"
+			+ "|20[0-9]{2}[a-zA-Z0-9\\-]+\\." + CSV_TYPE + "\\.csv)$");
 	/** A photo field of upload.cgi, <season>/<team>[-top]. Groups: season, team with view. */
 	static final Pattern UPLOAD_PHOTO_FIELD = Pattern.compile("^([0-9]+(?:-[0-9]{2})?)/([0-9]+(?:-top)?)$");
 	/** The required start of an uploaded photo's data. */

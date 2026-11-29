@@ -41,10 +41,12 @@ our $NAME = qr/\A[a-zA-Z0-9_\-]+\z/;
 # A revision number of a data file.
 our $REVISION = qr/\A[0-9]+\z/;
 
+# The data file types. A CSV file name selects a database table, so no other type may be accepted.
+our $CSV_TYPE = qr/(?:scouting|pit|subjective|event|schedule|alliances)/;
 # An <event>.<type>.csv file name.
-our $CSV_FILE = qr/\A20[0-9]{2}[a-zA-Z0-9\-]+\.[a-z]+\.csv\z/;
+our $CSV_FILE = qr/\A20[0-9]{2}[a-zA-Z0-9\-]+\.$CSV_TYPE\.csv\z/;
 # A CSV file served from /data/. Groups: season, event without the season, type.
-our $DATA_CSV_FILE = qr/\A(20[0-9]{2}(?:-[0-9]{2})?)([a-zA-Z0-9\-]+)\.(scouting|pit|subjective|event|schedule|alliances)\.csv\z/;
+our $DATA_CSV_FILE = qr/\A(20[0-9]{2}(?:-[0-9]{2})?)([a-zA-Z0-9\-]+)\.($CSV_TYPE)\.csv\z/;
 # A CSV file with revision history.
 our $HISTORY_FILE = qr/\A20[0-9]{2}[a-zA-Z0-9\-\.]+\.csv\z/;
 # A team photo, <season>/<team>[-<view>].jpg. Groups: season, team, view.
@@ -53,8 +55,8 @@ our $PHOTO_FILE = qr/\A(20[0-9]{2}(?:-[0-9]{2})?)\/([0-9]+)(?:-([a-z]+))?\.jpg\z
 our $SITE_CONF_FILE = qr/\A(20[0-9]{2}(?:-[0-9]{2})?)\/([a-z\-]+)\.json\z/;
 # An API data file, <event>.<name>.json. Groups: event, name.
 our $API_FILE = qr/\A(20[0-9]{2}[a-zA-Z0-9\-]*)\.([a-z0-9.]+)\.json\z/;
-# A file path inside an import upload.
-our $IMPORT_PATH = qr/\A\/?data(\/20[0-9]{2})?\/([.a-zA-Z0-9\-]+)\.(json|csv|jpg|webp)\z/;
+# A file path inside an import upload. A CSV file must be named <event>.<type>.csv.
+our $IMPORT_PATH = qr/\A\/?data(?:\/20[0-9]{2}(?:-[0-9]{2})?)?\/(?:[.a-zA-Z0-9\-]+\.(?:json|jpg|webp)|20[0-9]{2}[a-zA-Z0-9\-]+\.$CSV_TYPE\.csv)\z/;
 # A photo field of upload.cgi, <season>/<team>[-top]. Groups: season, team with view.
 our $UPLOAD_PHOTO_FIELD = qr/\A([0-9]+(?:-[0-9]{2})?)\/([0-9]+(?:-top)?)\z/;
 # The required start of an uploaded photo's data.

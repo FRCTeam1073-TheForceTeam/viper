@@ -81,6 +81,8 @@ rejects('Malformed event ID', 'admin/add-event.cgi', 'POST', event => 'bad');
 rejects('POST method required', 'admin/delete-event.cgi', 'GET', event => '2026casj');
 rejects('Confirmation must match the event ID', 'admin/delete-event.cgi', 'POST', event => '2026casj');
 rejects('Malformed file name', 'admin/edit.cgi', 'POST', file => 'bad');
+rejects('Malformed file name', 'admin/edit.cgi', 'POST', file => '2026casj.sites.csv', csv => "event\n2026casj\n");
+rejects('Malformed file name', 'admin/edit.cgi', 'POST', file => '2026casj.sites.csv', delete => '1');
 rejects('Missing alliances CSV', 'admin/playoffs.cgi', 'POST', event => '2026casj');
 rejects('Malformed file name', 'admin/photo-edit.cgi', 'POST', file => 'bad');
 rejects('Malformed return', 'admin/stats-config.cgi', 'POST', return => 'bad');
@@ -94,5 +96,12 @@ rejects('Malformed event ID', 'admin/ftc-api-event.cgi', 'GET', event => '2026ca
 rejects('Malformed year', 'admin/frc-api-season.cgi', 'GET', year => '26');
 rejects('Malformed season', 'admin/ftc-api-season.cgi', 'GET', season => '2026');
 rejects('Missing sbevent ID', 'admin/statbotics-event.cgi', 'GET', event => '2026casj');
+
+# import.cgi answers with a progress page, so a bad file is reported there instead of with a 400.
+subtest 'admin/import.cgi rejects other CSV types' => sub {
+	my $output = request('admin/import.cgi', 'POST', json => '{"data/2026casj.sites.csv": "event\\n2026casj\\n"}');
+	like($output, qr/<h2>2026casj\.sites\.csv<\/h2>\n<p class="error">Invalid file path<\/p>/, 'reported as invalid');
+	ok(!-e "$tree/cgi/data", 'nothing is written');
+};
 
 done_testing;

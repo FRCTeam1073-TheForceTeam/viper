@@ -25,7 +25,8 @@ import java.util.regex.Pattern;
 public class ImportServlet extends ViperServlet {
 	static final int CHUNK = 8192;
 	static final Pattern KEY = Pattern.compile("^\"([^\"]+)\"\\s*:\\s*");
-	static final Pattern EVENT_IN_PATH = Pattern.compile("data/(20[0-9]{2}[a-z0-9\\-]+)");
+	/** The event of a data/<event>.* path. A name followed by a slash is a season folder, such as data/2026-27/. */
+	static final Pattern EVENT_IN_PATH = Pattern.compile("data/(20[0-9]{2}[a-z0-9\\-]++)(?!/)");
 	static final Pattern DATA_URL = Pattern.compile("^data:[a-z]+/[a-z]+;base64,(.*)");
 
 	static boolean isMultipart(HttpServletRequest req) {
