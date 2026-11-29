@@ -2,6 +2,14 @@
 
 set -e
 
+# Checked before anything is written, so a bad setting leaves the existing .htaccess files alone.
+TOMCAT_BACKEND_URL=`(source ./local.conf; echo "$TOMCAT_BACKEND_URL")`
+if [ "z$TOMCAT_BACKEND_URL" != "z" ]
+then
+	source "$(dirname "$0")/backend-secret.sh"
+	(source ./local.conf; require_backend_secret)
+fi
+
 mkdir -p www/data
 
 cp script/www-htaccess www/.htaccess
@@ -46,7 +54,6 @@ role_conditions() {
 # The Java backend (TOMCAT_BACKEND_URL). The .cgi URLs are proxied to it from this file.
 # The role checks come first, because the proxy rule ends the rewrite with [L].
 # Generated lines are marked, so turning the backend off removes them again.
-TOMCAT_BACKEND_URL=`(source ./local.conf; echo "$TOMCAT_BACKEND_URL")`
 if [ "z$TOMCAT_BACKEND_URL" != "z" ]
 then
 	source ./local.conf
@@ -88,5 +95,7 @@ RewriteRule ^ - [F]"
 		echo 'RequestHeader set X-Remote-User "%{VIPER_REMOTE_USER}e"'
 		echo 'RequestHeader set X-Forwarded-Host "%{VIPER_HOST}e"'
 		echo 'RequestHeader set X-Forwarded-Proto "%{VIPER_SCHEME}e"'
+		echo "# The backend rejects requests without this, so it only answers requests that come through Apache."
+		echo "RequestHeader set X-Viper-Backend-Secret \"$BACKEND_SECRET\""
 	} >> www/.htaccess
 fi

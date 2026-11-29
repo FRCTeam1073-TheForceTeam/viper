@@ -33,6 +33,7 @@ REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 HOST = "parity.test"
 PERL_DB = "viper_perl"
 JAVA_DB = "viper_java"
+BACKEND_SECRET = "parity-backend-secret-0123456789abcdef"
 
 
 @dataclass
@@ -306,7 +307,7 @@ def write_configs(work: str, tree: str) -> str:
 		f.write(common + api + f'MYSQL_DATABASE="{PERL_DB}"\n')
 	java_conf = os.path.join(work, "java.conf")
 	with open(java_conf, "w") as f:
-		f.write(common + api + f'MYSQL_DATABASE="{JAVA_DB}"\n'
+		f.write(common + api + f'MYSQL_DATABASE="{JAVA_DB}"\nBACKEND_SECRET="{BACKEND_SECRET}"\n'
 				f'WWW_DIR="{os.path.join(tree, "www")}"\n')
 	return java_conf
 
@@ -435,6 +436,7 @@ def run_java(base: str, case: Case):
 	url = f"{base}/{case.path}" + (f"?{qs}" if qs else "")
 	req = urllib.request.Request(url, data=case.body, method=case.method)
 	req.add_header("Host", HOST)
+	req.add_header("X-Viper-Backend-Secret", BACKEND_SECRET)
 	if case.user:
 		req.add_header("X-Remote-User", case.user)
 	if case.accept:

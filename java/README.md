@@ -10,9 +10,13 @@ setting `TOMCAT_BACKEND_URL` in `local.conf`.
 
 ```sh
 TOMCAT_BACKEND_URL="http://127.0.0.1:8080/viper"
+BACKEND_SECRET="<output of: openssl rand -hex 32>"
 TOMCAT_WEBAPPS="/var/lib/tomcat10/webapps"
 TOMCAT_LOG="/var/log/tomcat10/catalina.out"
 ```
+
+`BACKEND_SECRET` must be at least 32 letters, digits, `_` or `-`. To change it, edit
+`local.conf` and run `./script/install.sh` again.
 
 Then run `./script/install.sh`. With `TOMCAT_BACKEND_URL` set, it:
 
@@ -21,29 +25,33 @@ Then run `./script/install.sh`. With `TOMCAT_BACKEND_URL` set, it:
    picks it up without a restart, and the script waits until `TOMCAT_LOG` shows the
    deployment has finished (`java-install.sh`);
 3. writes `/etc/viper/local.conf` from the repo's `local.conf`, plus `WWW_DIR`, mode 644. The
-   file holds the MySQL password, so any user on the machine can read it;
-4. generates the Apache virtual host with the proxy routes and enables `proxy` and
-   `proxy_http` (`apache-config.sh`, using `apache-vhost.sh`).
+   file holds the MySQL password and `BACKEND_SECRET`, so any user on the machine can read them;
+4. writes the proxy rules to `www/.htaccess` (`htaccess-setup.sh`);
+5. configures the Apache virtual host and enables `proxy` and `proxy_http`
+   (`apache-config.sh`, using `apache-vhost.sh`).
 
 With `TOMCAT_BACKEND_URL` empty, nothing here runs, and the Perl CGI backend is configured
-as before. `install.sh` refuses to continue if the URL is set without the `MYSQL_*` settings.
+as before. `install.sh` refuses to continue if the URL is set without the `MYSQL_*` settings
+and a valid `BACKEND_SECRET`.
 
 ## How requests reach Tomcat
 
 Apache keeps doing the work it did before: digest authentication, the role rules for
 `/`, `/scout/` and `/admin/`, and static files. Only `.cgi` URLs are proxied:
 
-- `ProxyPassMatch` forwards `/<path>.cgi` to `TOMCAT_BACKEND_URL/<path>.cgi`.
-- `ProxyPreserveHost On`, so the Java side sees the site's host name, which redirects and
+- A `RewriteRule` in `www/.htaccess` proxies `/<path>.cgi` to `TOMCAT_BACKEND_URL/<path>.cgi`.
+- The role rules are repeated as rewrite conditions ahead of that rule.
+- Apache sends the site's host name in `X-Forwarded-Host`, which redirects and
   `DB_SITE_NAME="*"` use.
-- The access rules are repeated in `LocationMatch` blocks, because Directory sections do
-  not apply to proxied URLs.
 - Apache sets `X-Remote-User` from the authenticated user, and overwrites any value the
   client sent. `user.cgi` reads that header.
-- `X-Forwarded-Proto` is set to `http` or `https`, from whether `HTTPS_INCLUDE` is set.
+- `X-Forwarded-Proto` is set to `http` or `https`, from the scheme of the request.
+- Apache sends `BACKEND_SECRET` in `X-Viper-Backend-Secret`.
 
-Tomcat should only accept connections from Apache, because it trusts `X-Remote-User`.
-Bind it to the loopback address, or firewall it.
+The Java backend trusts `X-Remote-User` and leaves authorization to Apache. It therefore
+answers 403 to any request without the right secret, including every request when no secret
+is configured. This protects only the Viper webapp. If nothing else needs to reach Tomcat
+over the network, binding it to the loopback address or firewalling it is still worthwhile.
 
 ## Testing
 

@@ -13,21 +13,23 @@ public final class Backend {
 	/** The DB pool, or IllegalStateException when local.conf has no MYSQL_* settings. */
 	public static synchronized Db db() {
 		if (db == null) {
+			if (!config().hasMysql()) {
+				throw new IllegalStateException("The Java backend requires MYSQL_* settings in local.conf");
+			}
+			db = new Db(config());
+		}
+		return db;
+	}
+
+	/** The settings from local.conf, or IllegalStateException when it cannot be read. */
+	public static synchronized Config config() {
+		if (config == null) {
 			try {
 				config = Config.load();
 			} catch (IOException e) {
 				throw new IllegalStateException("Cannot read viper config: " + e.getMessage(), e);
 			}
-			if (!config.hasMysql()) {
-				throw new IllegalStateException("The Java backend requires MYSQL_* settings in local.conf");
-			}
-			db = new Db(config);
 		}
-		return db;
-	}
-
-	public static synchronized Config config() {
-		db();
 		return config;
 	}
 }

@@ -26,6 +26,9 @@ then
 	exit 0
 fi
 
+source "$(dirname "$0")/backend-secret.sh"
+require_backend_secret
+
 DB_SETTINGS_COUNT=`grep -cE '^MYSQL_(HOST|PORT|DATABASE|USER|PASSWORD)=\".+\"' local.conf` || true
 if [ $DB_SETTINGS_COUNT -lt 5 ]
 then
