@@ -14,32 +14,17 @@ public class PlayoffsServlet extends ViperServlet {
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
 		String event = param(req, "event");
-		if (event == null) {
-			WebUtil.error(req, resp, "Missing event ID", null, 500);
-			return;
-		}
-		if (!AdminEvent.EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Malformed event ID", event, 500);
-			return;
-		}
+		ParamaterValidator.validateEvent(event);
 		String alliances = req.getParameter("alliancesCsv");
-		if (DbImport.falsy(alliances)) {
-			WebUtil.error(req, resp, "Missing alliances CSV", null, 500);
-			return;
+		if (!DbImport.falsy(alliances)) {
+			alliances = AdminEvent.dropUndefined(AdminEvent.toLf(alliances));
 		}
-		alliances = AdminEvent.dropUndefined(AdminEvent.toLf(alliances));
-		if (!AdminEvent.ALLIANCES.matcher(alliances).matches()) {
-			WebUtil.error(req, resp, "Malformed alliances CSV", alliances, 500);
-			return;
-		}
+		ParamaterValidator.validateAlliancesCsv(alliances);
 
 		String schedule = req.getParameter("scheduleCsv");
 		if (!DbImport.falsy(schedule)) {
 			schedule = AdminEvent.toLf(schedule);
-			if (!AdminEvent.PLAYOFF_SCHEDULE.matcher(schedule).matches()) {
-				WebUtil.error(req, resp, "Malformed playoffs CSV", schedule, 500);
-				return;
-			}
+			ParamaterValidator.validatePlayoffScheduleCsv(schedule);
 		} else {
 			schedule = null;
 		}

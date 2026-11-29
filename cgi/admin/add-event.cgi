@@ -9,10 +9,12 @@ use POSIX qw/strftime/;
 use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
 use webutil;
+use validate;
 use csv;
 use db;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $cgi = CGI->new;
 my $db = db->new();
 
@@ -36,21 +38,19 @@ sub escapeCsv(){
 	return $s
 }
 
-$webutil->error("Missing event ID") if (!$event);
-$webutil->error("Malformed event ID", $event) if ($event !~ /^20[0-9]{2}[a-zA-Z0-9\-]+$/);
-$webutil->error("Malformed start", $start) if ($start !~ /^20[0-9]{2}\-[0-9]{2}\-[0-9]{2}$/);
-$webutil->error("Malformed end", $end) if ($end !~ /^20[0-9]{2}\-[0-9]{2}\-[0-9]{2}$/);
+$validate->validateEvent($event);
+$validate->validateDate($start, "start");
+$validate->validateDate($end, "end");
 $name = &escapeCsv($name);
 $location = &escapeCsv($location);
 $schedule =~ s/\r\n|\r/\n/g;
-$webutil->error("Malformed FRC CSV", $schedule) if ($comp eq 'frc' && $schedule !~ /\A(Match,R1,R2,R3,B1,B2,B3\n(?:(?:pm|qm|qf|sf|([1-5]p)|f)[0-9]+(?:,[0-9]+){6}\n)*)?\Z/g);
-$webutil->error("Malformed FTC CSV", $schedule) if ($comp eq 'ftc' && $schedule !~ /\A(Match,R1,R2,B1,B2\n(?:(?:pm|qm|qf|sf|([1-5]p)|f)[0-9]+(?:,[0-9]+){4}\n)*)?\Z/g);
+$validate->validateScheduleCsv($schedule, $comp eq 'ftc');
 
 my $alliancesCsv = $cgi->param('alliancesCsv');
 if ($alliancesCsv){
 	$alliancesCsv =~ s/\r\n|\r/\n/g;
 	$alliancesCsv =~ s/,undefined/,/g;
-	$webutil->error("Malformed alliances CSV", $alliancesCsv) if (!$alliancesCsv or $alliancesCsv !~ /\AAlliance,Captain,First Pick,Second Pick,(?:(?:Won Quarter-Finals,Won Semi-Finals)|(?:Won Playoffs Round 1,Won Playoffs Round 2,Won Playoffs Round 3,Won Playoffs Round 4,Won Playoffs Round 5)),Won Finals\n(?:[0-9]+(?:,[0-9]+){3}(,[01]?){3,6}\n){8}\Z/g);
+	$validate->validateAlliancesCsv($alliancesCsv);
 }
 
 my $dbh = $db->dbConnection();

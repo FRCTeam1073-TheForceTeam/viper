@@ -23,6 +23,11 @@ public abstract class ViperServlet extends HttpServlet {
 	protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
 		try {
 			handle(req, resp);
+		} catch (ValidationException e) {
+			if (!resp.isCommitted()) {
+				resp.reset();
+				WebUtil.badRequest(req, resp, e.getMessage(), e.getHelp());
+			}
 		} catch (SQLException | IllegalStateException | IOException e) {
 			LOG.log(Level.SEVERE, "Request failed: " + req.getRequestURI(), e);
 			if (!resp.isCommitted()) {

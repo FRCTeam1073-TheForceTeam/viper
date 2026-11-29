@@ -12,10 +12,12 @@ use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
 use csv;
 use webutil;
+use validate;
 use db;
 
 my $cgi = CGI->new;
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $db = db->new();
 
 my $uCsv = $cgi->param('csv')||"";
@@ -33,21 +35,15 @@ foreach my $row (@{$uCsv}){
 	if ($row->[0] eq 'event'){
 		$csvHeaders = $row;
 		$uHead = { map { $csvHeaders->[$_] => $_ } 0..(scalar(@{$csvHeaders})-1) };
-		foreach my $key (qw(event team)){
-			$webutil->badRequest("Missing column", "Expected $key CSV heading") if (! exists $uHead->{$key});
-		}
-		foreach my $name (@{$csvHeaders}){
-			$webutil->badRequest("Unexpected CSV heading", $name) if($name !~ /^[a-zA-Z0-9_\-]+$/);
-		}
+		$validate->validateUploadHeaders($csvHeaders);
 	} else {
-		$webutil->badRequest("Didn't find a header row starting with 'event' before other data") if (!$csvHeaders);
-		$webutil->badRequest("Bad row size", "CSV row size (".(scalar @{$row}).") doesn't match heading row size(".(scalar keys %{$uHead}).")\n".join(",",keys %{$uHead})."\n".join(",", @{$row})) if (scalar keys %{$uHead} != scalar @{$row});
-		$webutil->badRequest("Unexpected event name",$row->[$uHead->{'event'}]) if($row->[$uHead->{'event'}] !~ /^20\d\d[a-zA-Z0-9\-]+$/);
-		$webutil->badRequest("Unexpected team name",$row->[$uHead->{'team'}]) if($row->[$uHead->{'team'}] !~ /^[0-9]+$/);
+		$validate->validateUploadRow($uHead, $row);
+		$validate->validateEvent($row->[$uHead->{'event'}]);
+		$validate->validateTeam($row->[$uHead->{'team'}]);
 		my $eventCsv = $pitCsv;
 		my $eventHeaders = $pitHeaders;
 		if (exists $uHead->{'match'}){
-			$webutil->badRequest("Unexpected match name",$row->[$uHead->{'match'}]) if($row->[$uHead->{'match'}] !~ /^[0-9]*[a-z]+[0-9]+$/);
+			$validate->validateMatch($row->[$uHead->{'match'}]);
 			$eventCsv = $scoutCsv;
 			$eventHeaders = $scoutHeaders;
 		} elsif (exists $uHead->{'defense_tips'}){
@@ -65,16 +61,15 @@ my $dbh = $db->dbConnection();
 
 
 for my $param ($cgi->param){
-	if ($param =~ /^([0-9]+(?:-[0-9]{2})?)\/([0-9]+(?:\-top)?)$/){
-		my $season=$1;
-		my $photo=$2;
+	my ($season, $photo) = $validate->uploadPhotoField($param);
+	if (defined $season){
 		my $success = 0;
 		my $data = $cgi->param($param);
-		$webutil->badRequest("Photo is not 'data:image/jpeg;base64,'",$data) if($data !~ /^data:image\/jpeg;base64,/);
-		$data =~ s/^data:image\/jpeg;base64,//g;
+		$validate->validatePhotoData($data);
+		$data = substr($data, length($validate::PHOTO_DATA_PREFIX));
 		my $decodedImage = decode_base64($data);
 		if ($dbh){
-			my ($team, $view) = $photo =~ /^([0-9]+)(?:\-([a-z]+))?$/;
+			my ($team, $view) = $photo =~ $validate::TEAM_VIEW;
 			my $imageData = {
 				year => $season,
 				team => $team,
@@ -133,7 +128,7 @@ sub appendSavedKey(){
 sub writeDbData(){
 	my ($eventCsv, $eventHeaders, $type) = @_;
 	foreach my $event (keys %{$eventCsv}){
-		my ($season) = $event =~ /^(20[0-9]{2}(?:-[0-9]{2})?)/;
+		my ($season) = $event =~ $validate::SEASON_PREFIX;
 		$season =~ s/-/_/g;
 		my $table = "$season$type";
 		$csvHeaders = $eventHeaders->{$event};

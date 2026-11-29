@@ -11,31 +11,18 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** /admin/photo-edit.cgi: rotate or delete one team photo (DB mode). Rotation uses jpegtran, as the Perl does. */
 @MultipartConfig
 @WebServlet("/admin/photo-edit.cgi")
 public class PhotoEditServlet extends ViperServlet {
-	static final Pattern PHOTO = Pattern.compile("^20[0-9]{2}(-[0-9]{2})?/[0-9]+(\\-[a-z]+)?\\.jpg$");
-	static final Pattern PHOTO_PARTS = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)/([0-9]+)(?:\\-([a-z]+))?");
-
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
 		String file = param(req, "file");
 		String rotateCw = req.getParameter("rotate-clockwise");
 		String rotateCcw = req.getParameter("rotate-counter-clockwise");
 		String delete = req.getParameter("delete");
-		if (file == null) {
-			WebUtil.error(req, resp, "Missing file name", null, 500);
-			return;
-		}
-		if (!PHOTO.matcher(file).matches()) {
-			WebUtil.error(req, resp, "Malformed file name", file, 500);
-			return;
-		}
-		Matcher m = PHOTO_PARTS.matcher(file);
-		m.find();
+		Matcher m = ParamaterValidator.validatePhotoFileName(file);
 		String year = m.group(1);
 		String team = m.group(2);
 		String view = m.group(3) == null ? "" : m.group(3);

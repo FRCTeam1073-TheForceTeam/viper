@@ -26,14 +26,14 @@ Prerequisites:
 - Tomcat 10.1 for the Java backend (`CATALINA_HOME`, default `/usr/share/tomcat10`).
 
 ```sh
-cd java && mvn -q package -DskipTests && cd ..
-test/parity/java-server.sh start "$WORK/catalina" java/target/viper.war 18080 "$WORK/java.conf"
-PARITY_WORK="$WORK" python3 test/parity/parity.py
-test/parity/java-server.sh stop "$WORK/catalina"
+script/backend-parity-tests.sh
 ```
 
-`parity.py` writes `$WORK/java.conf` and `$WORK/perl-tree/`, so start Tomcat only after the first
-run. `--only <text>` runs the matching cases. `setup-db.sh` rebuilds each database from the real
+The script builds the WAR, starts its own Tomcat, shows each result as the case finishes, and stops
+that Tomcat. The log goes to `~/.cache/viper-parity/parity.log`. `--only <text>` runs the matching
+cases. The comment at the top of the script lists the settings it accepts.
+
+`setup-db.sh` rebuilds each database from the real
 schema (`script/db-schema.pl`) and `fixtures/seed.sql`, so every run starts from the same data.
 
 ## Known differences
@@ -42,7 +42,6 @@ schema (`script/db-schema.pl`) and `fixtures/seed.sql`, so every run starts from
 |---|---|
 | season files | Perl lists files on disk. The DB backend has none. |
 | season scouting | Perl's version reads merged files and has no DB path. The DB equivalent is `file.cgi` combined.scouting. |
-| upload bad row size | Perl prints header names in random hash order. Status matches. |
 
 ## Perl behaviours found by these tests
 

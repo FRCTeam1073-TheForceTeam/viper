@@ -3,37 +3,33 @@
 use strict;
 use warnings;
 use CGI;
-use JSON qw(decode_json);
 use File::Slurp;
 use lib '../../pm';
 use webutil;
+use validate;
 use db;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $cgi = CGI->new;
 my $db = db->new();
 my $localJsPath = '../../www/local.js';
 
-$webutil->error("POST method required") if ($cgi->request_method() ne 'POST');
+$validate->validatePost(scalar $cgi->request_method);
 
 # Parse form parameters into config object
 my $config = {
-	ourTeam => $cgi->param('ourTeam'),
+	ourTeam => scalar $cgi->param('ourTeam'),
 	showScoutingComments => $cgi->param('showScoutingComments') ? 1 : 0,
 	showReviewRequest => $cgi->param('showReviewRequest') ? 1 : 0,
 	analyticsOptOut => $cgi->param('analyticsOptOut') ? 1 : 0,
 	transferHosts => [],
 };
 
-# Parse transferHosts from textarea (JSON array)
-my $transferHostsJson = $cgi->param('transferHosts');
-if ($transferHostsJson) {
-	$config->{transferHosts} = eval { decode_json($transferHostsJson) };
-	$webutil->error("Invalid transfer hosts format") if ($@);
-}
-
 # Validate configuration
-&validateConfig($config);
+$validate->validateOurTeam($config->{ourTeam});
+# transferHosts is a JSON array from a textarea
+$config->{transferHosts} = $validate->validateTransferHosts(scalar $cgi->param('transferHosts'));
 
 # Read current JS, update with new config, save back
 my $dbh = $db->dbConnection();
@@ -64,36 +60,6 @@ if ($dbh) {
 print "Location: ../local-config.html#saved\n\n";
 exit 0;
 
-sub validateConfig {
-	my ($config) = @_;
-
-	# Validate ourTeam
-	if (exists $config->{ourTeam}) {
-		if (defined $config->{ourTeam} && $config->{ourTeam} ne '') {
-			my $team = $config->{ourTeam};
-			$webutil->error("ourTeam must be numeric") if ($team !~ /^\d+$/);
-			$webutil->error("ourTeam must be 0-99999") if ($team > 99999);
-		}
-	}
-
-	# Validate booleans
-	foreach my $field (qw(showScoutingComments showReviewRequest analyticsOptOut)) {
-		if (exists $config->{$field}) {
-			my $val = $config->{$field};
-			$webutil->error("$field must be 0 or 1") if ($val !~ /^[01]$/);
-		}
-	}
-
-	# Validate transferHosts
-	if (exists $config->{transferHosts}) {
-		my $hosts = $config->{transferHosts};
-		$webutil->error("transferHosts must be an array") if (ref $hosts ne 'ARRAY');
-		foreach my $host (@$hosts) {
-			$webutil->error("Invalid hostname in transferHosts: '$host'") if ($host !~ /^((https?:\/\/)?)([a-zA-Z0-9\-\.\:]+)(\/?)$/);
-		}
-	}
-}
-
 sub updateLocalJs {
 	my ($js, $config) = @_;
 
@@ -102,7 +68,7 @@ sub updateLocalJs {
 
 	if (exists $config->{ourTeam}) {
 		$js =~ s/^var\s+ourTeam\s*=\s*.*?\n//m;
-		if ($config->{ourTeam} ne '') {
+		if (defined $config->{ourTeam} && $config->{ourTeam} ne '') {
 			my $val = $config->{ourTeam};
 			$updates .= "var ourTeam = $val\n";
 		}

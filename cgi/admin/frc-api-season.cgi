@@ -5,15 +5,16 @@ use warnings;
 use CGI;
 use lib '../../pm';
 use webutil;
+use validate;
 use frcapi;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $frcapi = frcapi->new;
 my $cgi = CGI->new;
 my $year = $cgi->param('year') || $cgi->param('season');
 
-$webutil->error("Missing year") if (!$year);
-$webutil->error("Malformed year", $year) if ($year !~ /^20[0-9]{2}$/);
+$validate->validateYear($year);
 
 my $filesWritten = 0;
 $filesWritten += $frcapi->writeFileFromAPI("$year","../data/$year.season.json");

@@ -15,9 +15,6 @@ import java.util.regex.Pattern;
 @MultipartConfig
 @WebServlet("/admin/ftc-api-event.cgi")
 public class FtcEventServlet extends ViperServlet {
-	static final Pattern EVENT = Pattern.compile("^20[0-9]{2}-[0-9]{2}[a-zA-Z0-9\\-]+$");
-	static final Pattern FIRST = Pattern.compile("^20[0-9]{2}/?[a-zA-Z0-9\\-]+$");
-	static final Pattern FIRST_PARTS = Pattern.compile("^(20[0-9]{2})/?([a-zA-Z0-9\\-]+)$");
 	static final Pattern EVENT_TO_FIRST = Pattern.compile("^(20[0-9]{2})-[0-9]{2}([a-zA-Z0-9\\-]+)$");
 	static final String CREDENTIALS_HELP = "FTC_API_USER=\"myusername\"\nFTC_API_TOKEN=\"myapitoken\"\n\n"
 		+ "needs to be added to local.conf after registering at\n\n"
@@ -32,27 +29,14 @@ public class FtcEventServlet extends ViperServlet {
 		}
 		String event = param(req, "event");
 		String first = param(req, "first");
-		if (event == null) {
-			WebUtil.error(req, resp, "Missing event ID", null, 500);
-			return;
-		}
-		if (!EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Malformed event ID", event, 500);
-			return;
-		}
+		ParamaterValidator.validateFtcEvent(event);
 		if (first == null) {
 			first = EVENT_TO_FIRST.matcher(event).replaceFirst("$1/$2");
 		}
-		if (!FIRST.matcher(first).matches()) {
-			WebUtil.error(req, resp, "Malformed first event ID", first, 500);
-			return;
-		}
+		Matcher fm = ParamaterValidator.validateFirstEvent(first);
 		event = event.toLowerCase();
-		first = first.toLowerCase();
-		Matcher fm = FIRST_PARTS.matcher(first);
-		fm.matches();
 		String year = fm.group(1);
-		String eventId = fm.group(2);
+		String eventId = fm.group(2).toLowerCase();
 
 		Db db = db();
 		String site = db.site(host(req));

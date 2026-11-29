@@ -15,24 +15,10 @@ public class DeleteEventServlet extends ViperServlet {
 
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
-		if (!"POST".equals(req.getMethod())) {
-			WebUtil.error(req, resp, "Deleting an event requires POST", null, 500);
-			return;
-		}
+		ParamaterValidator.validatePost(req.getMethod());
 		String event = param(req, "event");
-		if (event == null) {
-			WebUtil.error(req, resp, "Missing event ID", null, 500);
-			return;
-		}
-		if (!AdminEvent.EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Malformed event ID", event, 500);
-			return;
-		}
-		String confirm = req.getParameter("confirm");
-		if (!event.equals(confirm == null ? "" : confirm)) {
-			WebUtil.error(req, resp, "Confirmation must match the event ID", null, 500);
-			return;
-		}
+		ParamaterValidator.validateEvent(event);
+		ParamaterValidator.validateConfirmation(event, req.getParameter("confirm"));
 		Db db = db();
 		String site = db.site(host(req));
 		try (Connection c = db.connection()) {

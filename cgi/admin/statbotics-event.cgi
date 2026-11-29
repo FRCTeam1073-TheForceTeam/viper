@@ -8,18 +8,18 @@ use JSON;
 use LWP::UserAgent;
 use lib '../../pm';
 use webutil;
+use validate;
 use db;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $db = db->new();
 my $cgi = CGI->new;
 my $event = $cgi->param('event');
 my $sbevent = $cgi->param('sbevent');
 
-$webutil->error("Missing event ID") if (!$event);
-$webutil->error("Malformed event ID", $event) if ($event !~ /^20[0-9]{2}[a-zA-Z0-9\-]+$/);
-$webutil->error("Missing sbevent ID") if (!$sbevent);
-$webutil->error("Malformed sbevent ID", $sbevent) if ($sbevent !~ /^20[0-9]{2}[a-zA-Z0-9\-]+$/);
+$validate->validateEvent($event);
+$validate->validateSbEvent($sbevent);
 $sbevent = lc($sbevent);
 
 my $ua = LWP::UserAgent->new;

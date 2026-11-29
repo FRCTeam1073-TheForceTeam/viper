@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
 	* /scout/photos.cgi (DB mode): team photos as multipart file fields named <team> or <team>-top.
@@ -27,20 +26,11 @@ import java.util.regex.Pattern;
 @WebServlet("/scout/photos.cgi")
 @MultipartConfig
 public class PhotosServlet extends ViperServlet {
-	static final Pattern SEASON = Pattern.compile("^20[0-9]{2}(-[0-9]{2})?$");
-	static final Pattern TEAM_FIELD = Pattern.compile("^[0-9]+$");
 
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
 		String season = param(req, "season");
-		if (season == null) {
-			WebUtil.error(req, resp, "Missing season", null, 500);
-			return;
-		}
-		if (!SEASON.matcher(season).matches()) {
-			WebUtil.error(req, resp, "Unexpected season", season, 500);
-			return;
-		}
+		ParamaterValidator.validateSeason(season);
 
 		Db db = db();
 		String site = db.site(host(req));
@@ -53,7 +43,7 @@ public class PhotosServlet extends ViperServlet {
 
 		List<String> teams = new ArrayList<>();
 		for (String team : names) {
-			if (!TEAM_FIELD.matcher(team).matches()) {
+			if (!ParamaterValidator.isTeam(team)) {
 				continue;
 			}
 			boolean success = false;
@@ -64,12 +54,9 @@ public class PhotosServlet extends ViperServlet {
 					continue; // not a file upload
 				}
 				String type = part.getContentType();
-				if (type == null || !type.startsWith("image/")) {
-					WebUtil.error(req, resp, "Expected image photo upload", type, 500);
-					return;
-				}
+				ParamaterValidator.validateImageType(type);
 				byte[] image = resize(part);
-				Matcher m = Pattern.compile("^([0-9]+)(?:-([a-z]+))?$").matcher(param);
+				Matcher m = ParamaterValidator.TEAM_VIEW.matcher(param);
 				m.matches();
 				Map<String, Object> row = new HashMap<>();
 				row.put("year", season);

@@ -29,22 +29,8 @@ public class StatboticsEventServlet extends ViperServlet {
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
 		String event = param(req, "event");
 		String sbevent = param(req, "sbevent");
-		if (event == null) {
-			WebUtil.error(req, resp, "Missing event ID", null, 500);
-			return;
-		}
-		if (!AdminEvent.EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Malformed event ID", event, 500);
-			return;
-		}
-		if (sbevent == null) {
-			WebUtil.error(req, resp, "Missing sbevent ID", null, 500);
-			return;
-		}
-		if (!AdminEvent.EVENT.matcher(sbevent).matches()) {
-			WebUtil.error(req, resp, "Malformed sbevent ID", sbevent, 500);
-			return;
-		}
+		ParamaterValidator.validateEvent(event);
+		ParamaterValidator.validateSbEvent(sbevent);
 		sbevent = sbevent.toLowerCase();
 
 		Config config = Backend.config();

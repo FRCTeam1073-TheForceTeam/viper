@@ -8,26 +8,15 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** /event-files.cgi?event=: the files that exist for one event, as /data/... paths (DB mode). */
 @WebServlet("/event-files.cgi")
 public class EventFilesServlet extends ViperServlet {
-	static final Pattern EVENT = Pattern.compile("^20[0-9]{2}[a-zA-Z0-9\\-]+$");
-	static final Pattern SEASON_PREFIX = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)");
-
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
 		String event = param(req, "event");
-		if (event == null) {
-			WebUtil.error(req, resp, "No event specified", null, 500);
-			return;
-		}
-		if (!EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Bad event format", null, 500);
-			return;
-		}
-		Matcher sm = SEASON_PREFIX.matcher(event);
+		ParamaterValidator.validateEvent(event);
+		Matcher sm = ParamaterValidator.SEASON_PREFIX.matcher(event);
 		sm.find();
 		String season = sm.group(1);
 		String seasonTable = season.replace("-", "_");

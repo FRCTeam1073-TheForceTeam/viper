@@ -29,23 +29,12 @@ public class FileServlet extends ViperServlet {
 	static final Pattern JSON = Pattern.compile("\\.json$");
 	static final Pattern JPG = Pattern.compile("\\.jpg$");
 
-	static final Pattern SITE_CONF_NAME = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)/([a-z\\-]+)\\.json$");
 	static final Pattern SITE_CONF_PREFIX = Pattern.compile("^20[0-9]{2}(-[0-9]{2})?/");
-	static final Pattern API_NAME = Pattern.compile("^20[0-9]{2}[a-zA-Z0-9\\-]*\\.[a-z0-9\\.]+\\.json$");
-	static final Pattern API_PARTS = Pattern.compile("^(20[0-9]+[^\\.]*)\\.([a-z0-9\\.]+)\\.json$");
-	static final Pattern IMAGE_NAME = Pattern.compile("^20[0-9]{2}(?:-[0-9]{2})?/[0-9]+(?:\\-[a-z]+)?\\.jpg$");
-	static final Pattern IMAGE_PARTS = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)/([0-9]+)(?:\\-([a-z]+))?\\.jpg$");
-	static final Pattern CSV_NAME = Pattern.compile(
-		"^(20[0-9]{2}(?:-[0-9]{2})?)[a-zA-Z0-9\\-]+\\.(scouting|pit|subjective|event|schedule|alliances)\\.csv$");
-	static final Pattern CSV_PARTS = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)([^\\.]+)\\.([^\\.]+)\\.csv$");
 
 	@Override
 	protected void handle(HttpServletRequest req, HttpServletResponse resp) throws Exception {
 		String file = param(req, "file");
-		if (file == null) {
-			WebUtil.error(req, resp, "No file specified", null, 500);
-			return;
-		}
+		ParamaterValidator.validateFileName(file);
 		String site = db().site(host(req));
 
 		if (LOCAL_JS.matcher(file).find()) {
@@ -57,15 +46,15 @@ public class FileServlet extends ViperServlet {
 		} else if (LOGO_PNG.matcher(file).find()) {
 			sitePng(resp, site, "logo_image", "logo.png");
 		} else if (CSV.matcher(file).find()) {
-			csv(req, resp, site, file);
+			csv(resp, site, file);
 		} else if (JSON.matcher(file).find()) {
 			if (SITE_CONF_PREFIX.matcher(file).find()) {
-				siteConf(req, resp, site, file);
+				siteConf(resp, site, file);
 			} else {
-				apiJson(req, resp, file);
+				apiJson(resp, file);
 			}
 		} else if (JPG.matcher(file).find()) {
-			image(req, resp, site, file);
+			image(resp, site, file);
 		} else {
 			NotFound.send(resp);
 		}
@@ -109,13 +98,8 @@ public class FileServlet extends ViperServlet {
 		writeBytes(resp, data);
 	}
 
-	private void siteConf(HttpServletRequest req, HttpServletResponse resp, String site, String file)
-			throws Exception {
-		Matcher m = SITE_CONF_NAME.matcher(file);
-		if (!m.matches()) {
-			WebUtil.error(req, resp, "Unexpected site conf json file name", file, 500);
-			return;
-		}
+	private void siteConf(HttpServletResponse resp, String site, String file) throws Exception {
+		Matcher m = ParamaterValidator.validateSiteConfFileName(file);
 		String season = m.group(1);
 		String type = m.group(2);
 		String conf = null;
@@ -143,16 +127,8 @@ public class FileServlet extends ViperServlet {
 		}
 	}
 
-	private void apiJson(HttpServletRequest req, HttpServletResponse resp, String file) throws Exception {
-		if (!API_NAME.matcher(file).matches()) {
-			WebUtil.error(req, resp, "Unexpected api json file name", file, 500);
-			return;
-		}
-		Matcher m = API_PARTS.matcher(file);
-		if (!m.matches()) {
-			WebUtil.error(req, resp, "Unexpected api json file name", file, 500);
-			return;
-		}
+	private void apiJson(HttpServletResponse resp, String file) throws Exception {
+		Matcher m = ParamaterValidator.validateApiFileName(file);
 		String event = m.group(1);
 		String name = m.group(2);
 		String json = null;
@@ -180,16 +156,8 @@ public class FileServlet extends ViperServlet {
 		}
 	}
 
-	private void image(HttpServletRequest req, HttpServletResponse resp, String site, String file) throws Exception {
-		if (!IMAGE_NAME.matcher(file).matches()) {
-			WebUtil.error(req, resp, "Unexpected image file name", file, 500);
-			return;
-		}
-		Matcher m = IMAGE_PARTS.matcher(file);
-		if (!m.matches()) {
-			WebUtil.error(req, resp, "Unexpected image file name", file, 500);
-			return;
-		}
+	private void image(HttpServletResponse resp, String site, String file) throws Exception {
+		Matcher m = ParamaterValidator.validatePhotoFileName(file);
 		String year = m.group(1);
 		String team = m.group(2);
 		String view = m.group(3) == null ? "" : m.group(3);
@@ -217,16 +185,8 @@ public class FileServlet extends ViperServlet {
 		writeBytes(resp, data);
 	}
 
-	private void csv(HttpServletRequest req, HttpServletResponse resp, String site, String file) throws Exception {
-		if (!CSV_NAME.matcher(file).matches()) {
-			WebUtil.error(req, resp, "Unexpected csv file name", file, 500);
-			return;
-		}
-		Matcher m = CSV_PARTS.matcher(file);
-		if (!m.matches()) {
-			WebUtil.error(req, resp, "Unexpected csv file name", file, 500);
-			return;
-		}
+	private void csv(HttpServletResponse resp, String site, String file) throws Exception {
+		Matcher m = ParamaterValidator.validateDataCsvFileName(file);
 		String season = m.group(1);
 		String event = m.group(2);
 		String type = m.group(3);

@@ -32,42 +32,19 @@ public class AddEventServlet extends ViperServlet {
 		String end = param(req, "end");
 		end = end == null ? today : end;
 
-		if (event == null) {
-			WebUtil.error(req, resp, "Missing event ID", null, 500);
-			return;
-		}
-		if (!AdminEvent.EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Malformed event ID", event, 500);
-			return;
-		}
-		if (!start.matches("^20[0-9]{2}-[0-9]{2}-[0-9]{2}$")) {
-			WebUtil.error(req, resp, "Malformed start", start, 500);
-			return;
-		}
-		if (!end.matches("^20[0-9]{2}-[0-9]{2}-[0-9]{2}$")) {
-			WebUtil.error(req, resp, "Malformed end", end, 500);
-			return;
-		}
+		ParamaterValidator.validateEvent(event);
+		ParamaterValidator.validateDate(start, "start");
+		ParamaterValidator.validateDate(end, "end");
 		name = AdminEvent.escapeCsv(name);
 		location = AdminEvent.escapeCsv(location);
 		schedule = AdminEvent.toLf(schedule);
 		boolean ftc = event.matches("^20[0-9]{2}-[0-9]{2}.*");
-		if (!ftc && !AdminEvent.FRC_SCHEDULE.matcher(schedule).matches()) {
-			WebUtil.error(req, resp, "Malformed FRC CSV", schedule, 500);
-			return;
-		}
-		if (ftc && !AdminEvent.FTC_SCHEDULE.matcher(schedule).matches()) {
-			WebUtil.error(req, resp, "Malformed FTC CSV", schedule, 500);
-			return;
-		}
+		ParamaterValidator.validateScheduleCsv(schedule, ftc);
 
 		String alliances = req.getParameter("alliancesCsv");
 		if (!DbImport.falsy(alliances)) {
 			alliances = AdminEvent.dropUndefined(AdminEvent.toLf(alliances));
-			if (!AdminEvent.ALLIANCES.matcher(alliances).matches()) {
-				WebUtil.error(req, resp, "Malformed alliances CSV", alliances, 500);
-				return;
-			}
+			ParamaterValidator.validateAlliancesCsv(alliances);
 		} else {
 			alliances = null;
 		}

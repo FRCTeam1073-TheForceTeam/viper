@@ -8,17 +8,18 @@ use File::Temp;
 use File::Slurp;
 use lib '../../pm';
 use webutil;
+use validate;
 use db;
 use dbimport;
 
 my $cgi = CGI->new;
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $db = db->new;
 my $dbimport = dbimport->new;
 
 my $season = $cgi->param("season");
-$webutil->error("Missing season") if (!$season);
-$webutil->error("Unexpected season", $season) if ($season !~ /^20[0-9]{2}(-[0-9]{2})?$/);
+$validate->validateSeason($season);
 
 my $dbh = $db->dbConnection();
 my $dir = "../data/$season/";
@@ -30,14 +31,14 @@ if (!$dbh and ! -e $dir){
 my $teams = [];
 
 for my $team ($cgi->param){
-	if ($team =~ /^[0-9]+$/){
+	if ($validate->isTeam($team)){
 		my $success = 0;
 		for my $suffix ("", "-top"){
 			my $param = "$team$suffix";
 			my $upload_fh = $cgi->upload($param);
 			my $info = $cgi->uploadInfo($upload_fh);
 			if ($info){
-				$webutil->error("Expected image photo upload", $info->{'Content-Type'}) if ($info->{'Content-Type'} !~ /^image\//);
+				$validate->validateImageType($info->{'Content-Type'});
 				my $teamPicFile = "../data/$season/$param.jpg";
 				if ($dbh){
 					$teamPicFile = File::Temp->new(TEMPLATE => 'viperXXXXXXX', SUFFIX => '.jpg', TMPDIR => 1, OPEN => 0)->filename;

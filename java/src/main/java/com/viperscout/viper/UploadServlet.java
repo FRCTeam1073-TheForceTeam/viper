@@ -13,7 +13,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
 	* /scout/upload.cgi (DB mode): scouting, pit and subjective CSV rows plus base64 JPEG photos.
@@ -24,15 +23,6 @@ import java.util.regex.Pattern;
 @WebServlet("/scout/upload.cgi")
 @MultipartConfig
 public class UploadServlet extends ViperServlet {
-	static final Pattern PHOTO_PARAM = Pattern.compile("^([0-9]+(?:-[0-9]{2})?)/([0-9]+(?:-top)?)$");
-	static final Pattern PHOTO_TEAM = Pattern.compile("^([0-9]+)(?:-([a-z]+))?$");
-	static final Pattern EVENT_NAME = Pattern.compile("^20\\d\\d[a-zA-Z0-9\\-]+$");
-	static final Pattern TEAM = Pattern.compile("^[0-9]+$");
-	static final Pattern MATCH = Pattern.compile("^[0-9]*[a-z]+[0-9]+$");
-	static final Pattern HEADER = Pattern.compile("^[a-zA-Z0-9_\\-]+$");
-	static final Pattern SEASON_OF_EVENT = Pattern.compile("^(20[0-9]{2}(?:-[0-9]{2})?)");
-	static final String PHOTO_PREFIX = "data:image/jpeg;base64,";
-
 	/** Rows for one event, with the header row that was current when they were read (Perl: last one wins). */
 	static final class Group {
 		final List<List<String>> rows = new ArrayList<>();
@@ -58,46 +48,15 @@ public class UploadServlet extends ViperServlet {
 			if ("event".equals(first)) {
 				csvHeaders = row;
 				uHead = indexOf(row);
-				for (String key : new String[] {"event", "team"}) {
-					if (!uHead.containsKey(key)) {
-						WebUtil.badRequest(req, resp, "Missing column", "Expected " + key + " CSV heading");
-						return;
-					}
-				}
-				for (String name : csvHeaders) {
-					if (!HEADER.matcher(name).matches()) {
-						WebUtil.badRequest(req, resp, "Unexpected CSV heading", name);
-						return;
-					}
-				}
+				ParamaterValidator.validateUploadHeaders(row);
 			} else {
-				if (csvHeaders == null) {
-					WebUtil.badRequest(req, resp, "Didn't find a header row starting with 'event' before other data", null);
-					return;
-				}
-				if (uHead.size() != row.size()) {
-					WebUtil.badRequest(req, resp, "Bad row size",
-						"CSV row size (" + row.size() + ") doesn't match heading row size(" + uHead.size() + ")\n"
-							+ String.join(",", uHead.keySet()) + "\n" + String.join(",", row));
-					return;
-				}
+				ParamaterValidator.validateUploadRow(uHead, row);
 				String event = cell(row, uHead.get("event"));
-				if (!matches(EVENT_NAME, event)) {
-					WebUtil.badRequest(req, resp, "Unexpected event name", event);
-					return;
-				}
-				String team = cell(row, uHead.get("team"));
-				if (!matches(TEAM, team)) {
-					WebUtil.badRequest(req, resp, "Unexpected team name", team);
-					return;
-				}
+				ParamaterValidator.validateEvent(event);
+				ParamaterValidator.validateTeam(cell(row, uHead.get("team")));
 				Map<String, Group> target = pit;
 				if (uHead.containsKey("match")) {
-					String match = cell(row, uHead.get("match"));
-					if (!matches(MATCH, match)) {
-						WebUtil.badRequest(req, resp, "Unexpected match name", match);
-						return;
-					}
+					ParamaterValidator.validateMatch(cell(row, uHead.get("match")));
 					target = scouting;
 				} else if (uHead.containsKey("defense_tips")) {
 					target = subjective;
@@ -116,19 +75,16 @@ public class UploadServlet extends ViperServlet {
 		Enumeration<String> names = req.getParameterNames();
 		while (names.hasMoreElements()) {
 			String param = names.nextElement();
-			Matcher m = PHOTO_PARAM.matcher(param);
-			if (!m.matches()) {
+			Matcher m = ParamaterValidator.uploadPhotoField(param);
+			if (m == null) {
 				continue;
 			}
 			String season = m.group(1);
 			String photo = m.group(2);
 			String data = req.getParameter(param);
-			if (data == null || !data.startsWith(PHOTO_PREFIX)) {
-				WebUtil.badRequest(req, resp, "Photo is not 'data:image/jpeg;base64,'", data);
-				return;
-			}
-			byte[] image = Base64Lenient.decode(data.substring(PHOTO_PREFIX.length()));
-			Matcher pt = PHOTO_TEAM.matcher(photo);
+			ParamaterValidator.validatePhotoData(data);
+			byte[] image = Base64Lenient.decode(data.substring(ParamaterValidator.PHOTO_DATA_PREFIX.length()));
+			Matcher pt = ParamaterValidator.TEAM_VIEW.matcher(photo);
 			pt.matches();
 			Map<String, Object> row = new HashMap<>();
 			row.put("year", season);
@@ -155,7 +111,7 @@ public class UploadServlet extends ViperServlet {
 		for (Map.Entry<String, Group> e : groups.entrySet()) {
 			String event = e.getKey();
 			Group g = e.getValue();
-			Matcher sm = SEASON_OF_EVENT.matcher(event);
+			Matcher sm = ParamaterValidator.SEASON_PREFIX.matcher(event);
 			sm.find();
 			String table = sm.group(1).replace("-", "_") + type;
 			try (Connection c = db.connection()) {
@@ -200,9 +156,5 @@ public class UploadServlet extends ViperServlet {
 
 	private static String cell(List<String> row, int index) {
 		return index < row.size() ? row.get(index) : null;
-	}
-
-	private static boolean matches(Pattern p, String value) {
-		return value != null && p.matcher(value).matches();
 	}
 }

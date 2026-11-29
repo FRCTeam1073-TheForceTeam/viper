@@ -9,16 +9,17 @@ use CGI;
 use Data::Dumper;
 use lib '../pm';
 use webutil;
+use validate;
 use db;
 
 my $cgi = CGI->new;
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $db = db->new;
 
 my $season = $cgi->param('season');
 
-$webutil->error("No season specified") if (!$season);
-$webutil->error("Bad season format") if ($season !~ /^20[0-9]{2}(-[0-9]{2})?$/);
+$validate->validateSeason($season);
 
 # print web page beginning
 print "Content-type: text/csv; charset=UTF-8\n\n";

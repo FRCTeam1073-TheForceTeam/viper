@@ -9,17 +9,18 @@ use CGI;
 use Data::Dumper;
 use lib '../pm';
 use webutil;
+use validate;
 use db;
 
 my $cgi = CGI->new;
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $db = db->new;
 
 my $event = $cgi->param('event');
 
-$webutil->error("No event specified") if (!$event);
-$webutil->error("Bad event format") if ($event !~ /^20[0-9]{2}[a-zA-Z0-9\-]+$/);
-my ($season) = $event =~ /^(20[0-9]{2}(?:-[0-9]{2})?)/;
+$validate->validateEvent($event);
+my ($season) = $event =~ $validate::SEASON_PREFIX;
 my $seasonTable = $season;
 $seasonTable =~ s/-/_/g;
 

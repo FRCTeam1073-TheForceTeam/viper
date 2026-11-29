@@ -22,6 +22,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -164,8 +165,7 @@ WRITE_CASES = [
 			content_type="application/x-www-form-urlencoded", writes=True),
 	Case("upload bad row size", "scout/upload.cgi", method="POST",
 			body=form({"csv": "event,team,scouter\n2026casf,1073\n"})[0],
-			content_type="application/x-www-form-urlencoded", writes=True,
-			known_diff="Perl lists the header names in hash order, which is random per process. The status matches."),
+			content_type="application/x-www-form-urlencoded", writes=True),
 	Case("upload bad photo prefix", "scout/upload.cgi", method="POST",
 			body=form({"csv": UPLOAD_GOOD, "2026/254": "data:image/png;base64,AAAA"})[0],
 			content_type="application/x-www-form-urlencoded", writes=True),
@@ -312,12 +312,16 @@ def write_configs(work: str, tree: str) -> str:
 
 
 def mysql_rows(db: str, sql: str) -> list:
-	"""Run SQL with the mysql client and return rows as lists of strings (NULL becomes None)."""
+	"""
+	Run SQL with the mysql client and return rows as lists of strings (NULL becomes None). The SQL may hold
+	several statements, whose rows are returned together.
+	"""
 	host = os.environ.get("PARITY_MYSQL_HOST", "127.0.0.1")
 	port = os.environ.get("PARITY_MYSQL_PORT", "33306")
 	password = os.environ.get("PARITY_MYSQL_ROOT_PASSWORD", "parityroot")
-	out = subprocess.run(["mysql", "-h", host, "-P", port, "-uroot", f"-p{password}", "-N", "-B", db, "-e", sql],
-							capture_output=True, check=True).stdout.decode("utf-8", errors="surrogateescape")
+	# The SQL goes on standard input because it can be too long for a command line argument.
+	out = subprocess.run(["mysql", "-h", host, "-P", port, "-uroot", f"-p{password}", "-N", "-B", db],
+							input=sql.encode(), capture_output=True, check=True).stdout.decode("utf-8", errors="surrogateescape")
 	rows = []
 	for line in out.rstrip("\n").split("\n") if out.strip("\n") else []:
 		rows.append([None if c == "NULL" else c for c in line.split("\t")])
@@ -328,16 +332,22 @@ def snapshot(db: str) -> dict:
 	"""
 	Every table: its columns (as a sorted set) and its rows. Each row is keyed by column name, so the
 	physical column order (which differs with ALTER TABLE) does not matter. BLOB columns are compared as hex.
+	This runs after every write case, so it starts mysql only twice. A process per table is slow.
 	"""
-	snap = {}
-	for (table,) in mysql_rows(db, "SHOW TABLES"):
-		cols = mysql_rows(db, f"SHOW COLUMNS FROM `{table}`")
-		select = ", ".join(f"HEX(`{c[0]}`)" if "blob" in c[1].lower() else f"`{c[0]}`" for c in cols)
-		rows = mysql_rows(db, f"SELECT {select} FROM `{table}`")
-		names = [c[0] for c in cols]
-		keyed = [tuple(sorted(zip(names, row), key=lambda kv: kv[0])) for row in rows]
-		snap[table] = {"columns": sorted((c[0], c[1]) for c in cols), "rows": sorted(keyed, key=repr)}
-	return snap
+	tables = {}
+	for table, name, kind in mysql_rows(db, "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS "
+										"WHERE TABLE_SCHEMA=DATABASE() ORDER BY TABLE_NAME, ORDINAL_POSITION"):
+		tables.setdefault(table, []).append((name, kind))
+	# One SELECT per table, each row starting with its table name.
+	selects = []
+	for table, cols in tables.items():
+		select = ", ".join(f"HEX(`{name}`)" if "blob" in kind.lower() else f"`{name}`" for name, kind in cols)
+		selects.append(f"SELECT '{table}', {select} FROM `{table}`;")
+	rows = {table: [] for table in tables}
+	for table, *row in mysql_rows(db, "\n".join(selects)):
+		names = [name for name, _ in tables[table]]
+		rows[table].append(tuple(sorted(zip(names, row), key=lambda kv: kv[0])))
+	return {table: {"columns": sorted(cols), "rows": sorted(rows[table], key=repr)} for table, cols in tables.items()}
 
 
 def diff_snapshots(a: dict, b: dict) -> list:
@@ -630,8 +640,7 @@ ADMIN_CASES = [
 			content_type="application/x-www-form-urlencoded", writes=True),
 	Case("stats config invalid json", "admin/stats-config.cgi", method="POST",
 			body=form({"season": "2026", "type": "stats", "conf": "{nope"})[0],
-			content_type="application/x-www-form-urlencoded", writes=True,
-			known_diff="The JSON parser's error text differs between JSON::PP and Jackson. Status matches."),
+			content_type="application/x-www-form-urlencoded", writes=True),
 	# local-config: writes local.js, with checks for each rule
 	Case("local config save", "admin/local-config.cgi", method="POST", user="admin",
 			body=form({"ourTeam": "1073", "showScoutingComments": "1",
@@ -767,37 +776,94 @@ STATBOTICS_CASES = [
 ]
 
 
+def rejected(name: str, path: str, fields: dict, accept: str | None = None) -> Case:
+	"""A POST that fails parameter validation."""
+	body, content_type = form(fields)
+	return Case("rejected " + name, path, method="POST", body=body, content_type=content_type, accept=accept, writes=True)
+
+
+def stats_conf(name: str, kind: str, conf: str) -> Case:
+	return rejected("stats config " + name, "admin/stats-config.cgi", {"season": "2026", "type": kind, "conf": conf})
+
+
+DATES = {"event": "2027x", "start": "2027-03-05", "end": "2027-03-07"}
+
+# Checks not covered by the cases above. Both backends answer 400, so the error bodies are compared too.
+VALIDATION_CASES = [
+	Case("rejected season files missing season", "season-files.cgi"),
+	Case("rejected file api name", "file.cgi", {"file": "nope.json"}),
+	Case("rejected file csv name", "file.cgi", {"file": "nope.csv"}),
+	Case("rejected html escaping", "event-files.cgi", {"event": "<b>\"'&"}),
+	Case("rejected as json", "event-files.cgi", {"event": "casf"}, accept="application/json"),
+	rejected("upload as json", "scout/upload.cgi", {"csv": "event,team\n2026casf,x\n"}, accept="application/json"),
+	rejected("upload missing team value", "scout/upload.cgi", {"csv": "event,team\n2026casf,\n"}),
+	rejected("add event malformed end", "admin/add-event.cgi", {**DATES, "end": "soon"}),
+	rejected("add event malformed ftc schedule", "admin/add-event.cgi",
+			{**DATES, "event": "2026-27x", "csv": "Match\nqm1\n"}),
+	rejected("add event malformed alliances", "admin/add-event.cgi", {**DATES, "alliancesCsv": "nope"}),
+	rejected("playoffs missing event", "admin/playoffs.cgi", {}),
+	rejected("playoffs alliances extra newline", "admin/playoffs.cgi",
+			{"event": "2026casf", "alliancesCsv": alliances_csv() + "\n"}),
+	rejected("edit event with newline", "admin/edit.cgi", {"file": "2026casf.pit.csv\n", "csv": "x"}),
+	rejected("photo-edit missing file", "admin/photo-edit.cgi", {}),
+	rejected("delete event missing id", "admin/delete-event.cgi", {}),
+	rejected("stats config missing season", "admin/stats-config.cgi", {}),
+	rejected("stats config missing type", "admin/stats-config.cgi", {"season": "2026"}),
+	rejected("stats config missing conf", "admin/stats-config.cgi", {"season": "2026", "type": "stats"}),
+	stats_conf("whiteboard not array", "whiteboard", "{}"),
+	stats_conf("whiteboard bad stat", "whiteboard", '[["a"]]'),
+	stats_conf("predictor not map", "predictor", "[]"),
+	stats_conf("predictor section not map", "predictor", '{"s":1}'),
+	stats_conf("predictor no data", "predictor", '{"s":{}}'),
+	stats_conf("predictor extra field", "predictor", '{"s":{"data":["a"],"x":1}}'),
+	stats_conf("empty graph name", "stats", '{"":{}}'),
+	stats_conf("graph not map", "stats", '{"x":[]}'),
+	stats_conf("graph missing fields", "stats", '{"x":{}}'),
+	stats_conf("graph bad field", "team", '{"x":{"graph":"bar","data":["a b"]}}'),
+	rejected("local config hosts null", "admin/local-config.cgi", {"transferHosts": "null"}),
+	# Not rejected: ourTeam is optional.
+	Case("local config without ourTeam", "admin/local-config.cgi", method="POST", body=form({"showReviewRequest": "1"})[0],
+			content_type="application/x-www-form-urlencoded", writes=True),
+]
+
+
 def main() -> int:
 	ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 	ap.add_argument("--java-url", default=os.environ.get("PARITY_JAVA_URL", "http://127.0.0.1:18080"))
 	ap.add_argument("--work", default=os.environ.get("PARITY_WORK", os.path.join(os.path.expanduser("~"), ".cache", "viper-parity")))
 	ap.add_argument("--only", help="run cases whose name contains this text")
+	ap.add_argument("--config-only", action="store_true",
+					help="write the config files, such as java.conf for starting Tomcat, then exit")
 	args = ap.parse_args()
 
 	os.makedirs(args.work, exist_ok=True)
 	tree = build_perl_tree(args.work)
 	write_configs(args.work, tree)
+	if args.config_only:
+		return 0
 	start_frc_stub()
 	print("seeding databases...")
 	seed_databases(tree)
 
 	failed = 0
-	cases = [c for c in CASES + WRITE_CASES + PHOTO_CASES + ADMIN_CASES + IMPORT_CASES + FRC_CASES + FTC_CASES + STATBOTICS_CASES if not args.only or args.only in c.name]
+	cases = [c for c in CASES + WRITE_CASES + PHOTO_CASES + ADMIN_CASES + IMPORT_CASES + FRC_CASES + FTC_CASES + STATBOTICS_CASES + VALIDATION_CASES if not args.only or args.only in c.name]
 	for case in cases:
+		start = time.monotonic()
 		perl = run_perl(tree, case)
 		java = run_java(args.java_url, case)
 		diffs = compare(perl, java)
 		if case.writes:
 			diffs += diff_snapshots(snapshot(PERL_DB), snapshot(JAVA_DB))
+		took = f"({time.monotonic() - start:.0f}s)"  # both requests and any database comparison
 		if not diffs:
-			print(f"PASS  {case.name}  [{perl['status']}]")
+			print(f"PASS  {case.name}  [{perl['status']}] {took}")
 		elif case.known_diff:
-			print(f"KNOWN {case.name}  {case.known_diff}")
+			print(f"KNOWN {case.name}  {case.known_diff} {took}")
 			for d in diffs:
 				print("      " + d.replace("\n", "\n      "))
 		else:
 			failed += 1
-			print(f"FAIL  {case.name}")
+			print(f"FAIL  {case.name} {took}")
 			for d in diffs:
 				print("      " + d.replace("\n", "\n      "))
 	print(f"\n{len(cases) - failed} of {len(cases)} cases match ({failed} failing)")

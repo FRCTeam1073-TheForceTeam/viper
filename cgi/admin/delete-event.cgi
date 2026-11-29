@@ -7,19 +7,20 @@ use warnings;
 use CGI;
 use lib '../../pm';
 use webutil;
+use validate;
 use db;
 use dbimport;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $cgi = CGI->new;
 my $db = db->new();
 my $dbimport = dbimport->new;
 
-$webutil->error("Deleting an event requires POST") if ($cgi->request_method ne 'POST');
+$validate->validatePost(scalar $cgi->request_method);
 my $event = $cgi->param('event');
-$webutil->error("Missing event ID") if (!$event);
-$webutil->error("Malformed event ID", $event) if ($event !~ /^20[0-9]{2}[a-zA-Z0-9\-]+$/);
-$webutil->error("Confirmation must match the event ID") if (($cgi->param('confirm')||"") ne $event);
+$validate->validateEvent($event);
+$validate->validateConfirmation($event, scalar $cgi->param('confirm'));
 
 my @types = qw(event schedule alliances pit subjective scouting);
 

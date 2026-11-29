@@ -16,14 +16,7 @@ public class EditServlet extends ViperServlet {
 		String file = param(req, "file");
 		String csv = req.getParameter("csv");
 		String delete = req.getParameter("delete");
-		if (file == null) {
-			WebUtil.error(req, resp, "Missing file name", null, 500);
-			return;
-		}
-		if (!AdminEvent.CSV_FILE.matcher(file).matches()) {
-			WebUtil.error(req, resp, "Malformed file name", file, 500);
-			return;
-		}
+		ParamaterValidator.validateCsvFileName(file);
 		String event = file.replaceAll("\\.[a-z]+\\.csv$", "");
 		Db db = db();
 		String site = db.site(host(req));
@@ -41,10 +34,7 @@ public class EditServlet extends ViperServlet {
 		}
 
 		csv = (csv == null ? "" : csv).replaceAll("(\\r|\\n|\\r\\n)+", "\n");
-		if (DbImport.falsy(csv)) {
-			WebUtil.error(req, resp, "Missing CSV", null, 500);
-			return;
-		}
+		ParamaterValidator.validateCsv(csv);
 		try (Connection c = db.connection()) {
 			DbImport.importCsvFile(db, c, site, file, csv, true);
 		}

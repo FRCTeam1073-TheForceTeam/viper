@@ -23,14 +23,7 @@ public class FrcSeasonServlet extends ViperServlet {
 		if (year == null) {
 			year = param(req, "season");
 		}
-		if (year == null) {
-			WebUtil.error(req, resp, "Missing year", null, 500);
-			return;
-		}
-		if (!year.matches("^20[0-9]{2}$")) {
-			WebUtil.error(req, resp, "Malformed year", year, 500);
-			return;
-		}
+		ParamaterValidator.validateYear(year);
 
 		Db db = db();
 		String site = db.site(host(req));

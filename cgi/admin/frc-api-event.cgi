@@ -7,24 +7,24 @@ use File::Slurp;
 use Data::Dumper;
 use lib '../../pm';
 use webutil;
+use validate;
 use frcapi;
 use csv;
 use db;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $frcapi = frcapi->new;
 my $db = db->new();
 my $cgi = CGI->new;
 my $event = $cgi->param('event');
 my $first = $cgi->param('first');
 
-$webutil->error("Missing event ID") if (!$event);
-$webutil->error("Malformed event ID", $event) if ($event !~ /^20[0-9]{2}[a-zA-Z0-9\-]+$/);
+$validate->validateEvent($event);
 $first = $event if (!$first);
-$webutil->error("Malformed first event ID", $first) if ($first !~ /^20[0-9]{2}\/?[a-zA-Z0-9\-]+$/);
+my ($eventYear,$eventId) = $validate->validateFirstEvent($first);
 $event=lc($event);
-$first=lc($first);
-my ($eventYear,$eventId) = $first =~/^(20[0-9]{2})\/?([a-zA-Z0-9\-]+)$/;
+$eventId=lc($eventId);
 
 my $dbh = $db->dbConnection();
 

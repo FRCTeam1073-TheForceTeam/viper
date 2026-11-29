@@ -19,14 +19,7 @@ public class FtcSeasonServlet extends ViperServlet {
 			return;
 		}
 		String season = param(req, "season");
-		if (season == null) {
-			WebUtil.error(req, resp, "Missing year", null, 500);
-			return;
-		}
-		if (!season.matches("^20[0-9]{2}-[0-9]{2}$")) {
-			WebUtil.error(req, resp, "Malformed year", season, 500);
-			return;
-		}
+		ParamaterValidator.validateFtcSeason(season);
 		String year = season.substring(0, 4);
 
 		Db db = db();

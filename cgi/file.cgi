@@ -7,15 +7,17 @@ use Data::Dumper;
 use CGI qw(-utf8);;
 use lib '../pm';
 use webutil;
+use validate;
 use db;
 
 
 my $cgi = CGI->new;
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $db = db->new();
 
 my $file = $cgi->param('file');
-$webutil->error("No file specified") if (!$file);
+$validate->validateFileName($file);
 if ($file =~ /local\.js$/){
 	&localJs();
 } elsif ($file =~ /local\.css$/){
@@ -94,8 +96,7 @@ sub logoPng(){
 
 sub siteConfJson(){
 	my ($file) = @_;
-	$webutil->error("Unexpected site conf json file name", $file) if ($file !~ /^(20[0-9]{2}(?:-[0-9]{2})?)\/([a-z\-]+)\.json$/);
-	my ($season, $type) = $file =~ /^(20[0-9]{2}(?:-[0-9]{2})?)\/([a-z\-]+)\.json$/;
+	my ($season, $type) = $validate->validateSiteConfFileName($file);
 	my $dbh = $db->dbConnection();
 	my $sth = $dbh->prepare("SELECT `conf` FROM `siteconf` WHERE `site`=? AND `season`=? AND `type`=?");
 	$sth->execute($db->getSite(), $season, $type);
@@ -109,8 +110,7 @@ sub siteConfJson(){
 
 sub apiJson(){
 	my ($file) = @_;
-	$webutil->error("Unexpected api json file name", $file) if ($file !~ /^20[0-9]{2}[a-zA-Z0-9\-]*\.[a-z0-9\.]+\.json$/);
-	my ($event, $name) = $file =~ /^(20[0-9]+[^\.]*)\.([a-z0-9\.]+)\.json$/;
+	my ($event, $name) = $validate->validateApiFileName($file);
 	my $dbh = $db->dbConnection();
 	my $sth = $dbh->prepare("SELECT `json` FROM `apijson` WHERE `site`='' AND `event`=? AND `file`=?");
 	$sth->execute($event, $name);
@@ -124,8 +124,7 @@ sub apiJson(){
 
 sub image(){
 	my ($file) = @_;
-	$webutil->error("Unexpected image file name", $file) if ($file !~ /^20[0-9]{2}(?:-[0-9]{2})?\/[0-9]+(?:\-[a-z]+)?\.jpg$/);
-	my ($year, $team, $view) = $file =~ /^(20[0-9]{2}(?:-[0-9]{2})?)\/([0-9]+)(?:\-([a-z]+))?\.jpg$/;
+	my ($year, $team, $view) = $validate->validatePhotoFileName($file);
 	$view = $view||"";
 	my $dbh = $db->dbConnection();
 	my $sth = $dbh->prepare("SELECT `image` FROM `images` WHERE `site`=? AND `year`=? AND `team`=? AND `view`=?");
@@ -140,9 +139,7 @@ sub image(){
 
 sub csv(){
 	my ($file) = @_;
-	$webutil->error("Unexpected csv file name", $file) if ($file !~ /^(20[0-9]{2}(?:-[0-9]{2})?)[a-zA-Z0-9\-]+\.(scouting|pit|subjective|event|schedule|alliances)\.csv$/);
-
-	my ($season, $event, $table) = $file =~ /^(20[0-9]{2}(?:-[0-9]{2})?)([^\.]+)\.([^\.]+)\.csv$/;
+	my ($season, $event, $table) = $validate->validateDataCsvFileName($file);
 	my $tableSeason = $season;
 	$tableSeason =~ s/-/_/g;
 	my $combined = (($event eq 'combined') and ($table eq 'scouting'));

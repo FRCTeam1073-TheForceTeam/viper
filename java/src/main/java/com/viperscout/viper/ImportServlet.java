@@ -25,8 +25,6 @@ import java.util.regex.Pattern;
 public class ImportServlet extends ViperServlet {
 	static final int CHUNK = 8192;
 	static final Pattern KEY = Pattern.compile("^\"([^\"]+)\"\\s*:\\s*");
-	static final Pattern VALID_PATH = Pattern.compile(
-		"^/?data(/20[0-9]{2})?/([.a-zA-Z0-9\\-]+)\\.(json|csv|jpg|webp)$");
 	static final Pattern EVENT_IN_PATH = Pattern.compile("data/(20[0-9]{2}[a-z0-9\\-]+)");
 	static final Pattern DATA_URL = Pattern.compile("^data:[a-z]+/[a-z]+;base64,(.*)");
 
@@ -41,10 +39,7 @@ public class ImportServlet extends ViperServlet {
 		// getPart fails on non-multipart requests, so only look for a part when the body is multipart.
 		Part part = isMultipart(req) ? req.getPart("json") : null;
 		boolean upload = part != null && part.getSubmittedFileName() != null;
-		if (!upload && DbImport.falsy(json)) {
-			WebUtil.error(req, resp, "Missing data parameter: json", null, 500);
-			return;
-		}
+		ParamaterValidator.validateImportJson(upload, json);
 		String source;
 		if (upload) {
 			try (java.io.InputStream in = part.getInputStream()) {
@@ -207,7 +202,7 @@ public class ImportServlet extends ViperServlet {
 		}
 
 		private void handleFile(String fileName, String value) {
-			if (!VALID_PATH.matcher(fileName).matches()) {
+			if (!ParamaterValidator.isImportPath(fileName)) {
 				errorCount++;
 				flushProgress(fileName, "error", "Invalid file path", null);
 				return;

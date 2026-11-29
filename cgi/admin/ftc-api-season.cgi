@@ -5,15 +5,16 @@ use warnings;
 use CGI;
 use lib '../../pm';
 use webutil;
+use validate;
 use ftcapi;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $ftcapi = ftcapi->new;
 my $cgi = CGI->new;
 my $season = $cgi->param('season');
 
-$webutil->error("Missing year") if (!$season);
-$webutil->error("Malformed year", $season) if ($season !~ /^20[0-9]{2}-[0-9]{2}$/);
+$validate->validateFtcSeason($season);
 my ($year) = $season =~ /^(20[0-9]{2})/;
 
 my $filesWritten = 0;

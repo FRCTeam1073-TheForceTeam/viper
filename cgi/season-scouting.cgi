@@ -8,14 +8,15 @@ use Data::Dumper;
 use File::Slurp;
 use lib '../pm';
 use webutil;
+use validate;
 use csv;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $cgi = CGI->new;
 my $season = $cgi->param('season') || $cgi->param('year');
 
-$webutil->error("Missing season") if (!$season);
-$webutil->error("Malformed season", $season) if ($season !~ /^20[0-9]{2}(-[0-9]{2})?$/);
+$validate->validateSeason($season);
 
 my $files = [glob("data/${season}*.scouting.csv")];
 if ($season =~ /^20[0-9]{2}$/){

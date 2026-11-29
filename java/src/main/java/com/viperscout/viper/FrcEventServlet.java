@@ -9,14 +9,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** /admin/frc-api-event.cgi: fetch one event's FRC API data into apijson, then redirect. */
 @MultipartConfig
 @WebServlet("/admin/frc-api-event.cgi")
 public class FrcEventServlet extends ViperServlet {
-	static final Pattern FIRST = Pattern.compile("^20[0-9]{2}/?[a-zA-Z0-9\\-]+$");
-	static final Pattern FIRST_PARTS = Pattern.compile("^(20[0-9]{2})/?([a-zA-Z0-9\\-]+)$");
 	static final String CREDENTIALS_HELP = "FRC_API_USER=\"myusername\"\nFRC_API_TOKEN=\"myapitoken\"\n\n"
 		+ "needs to be added to local.conf after registering at\n\n"
 		+ "https://frc-events.firstinspires.org/services/api/register";
@@ -31,27 +28,14 @@ public class FrcEventServlet extends ViperServlet {
 		}
 		String event = param(req, "event");
 		String first = param(req, "first");
-		if (event == null) {
-			WebUtil.error(req, resp, "Missing event ID", null, 500);
-			return;
-		}
-		if (!AdminEvent.EVENT.matcher(event).matches()) {
-			WebUtil.error(req, resp, "Malformed event ID", event, 500);
-			return;
-		}
+		ParamaterValidator.validateEvent(event);
 		if (first == null) {
 			first = event;
 		}
-		if (!FIRST.matcher(first).matches()) {
-			WebUtil.error(req, resp, "Malformed first event ID", first, 500);
-			return;
-		}
+		Matcher fm = ParamaterValidator.validateFirstEvent(first);
 		event = event.toLowerCase();
-		first = first.toLowerCase();
-		Matcher fm = FIRST_PARTS.matcher(first);
-		fm.matches();
 		String year = fm.group(1);
-		String eventId = fm.group(2);
+		String eventId = fm.group(2).toLowerCase();
 
 		Db db = db();
 		String site = db.site(host(req));

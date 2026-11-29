@@ -12,17 +12,19 @@ use JSON;
 use lib '../../pm';
 use csv;
 use webutil;
+use validate;
 use db;
 use dbimport;
 
 my $webutil = webutil->new;
+my $validate = validate->new($webutil);
 my $cgi = CGI->new;
 my $db = db->new;
 my $dbimport = dbimport->new;
 my $dbh;
 
 my $json = $cgi->param('json');
-$webutil->error("Missing data parameter: json") if (!$json);
+$validate->validateImportJson(defined(scalar $cgi->upload('json')), $json);
 
 # Get and validate JSON upload before outputting anything
 my $json_source;
@@ -249,7 +251,7 @@ sub processKeyValuePairs {
 					$fileCount++;
 
 					# Validate file path
-					if ($fileName !~ /^\/?data(\/20[0-9]{2})?\/([\.a-z0-9A-Z\-]+)\.(json|csv|jpg|webp)$/) {
+					if (!$validate->isImportPath($fileName)) {
 						$errorCount++;
 						flushProgress($fileName, "error", "Invalid file path");
 					} else {
