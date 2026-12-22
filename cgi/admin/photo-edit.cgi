@@ -25,6 +25,7 @@ my $delete = $cgi->param('delete');
 my ($year, $team, $view) = $validate->validatePhotoFileName($file);
 $view = "" if (!$view);
 my $filePath = "../data/${file}";
+my $tempFile;
 my $dbh = $db->dbConnection();
 
 if ($delete){
@@ -37,7 +38,10 @@ if ($delete){
 	$webutil->redirect("/photo-edit.html?");
 } else {
 	if ($dbh){
-		$filePath = File::Temp->new(TEMPLATE => 'viperXXXXXXX', SUFFIX => '.jpg', TMPDIR => 1)->filename;
+		# Keep the File::Temp object: once it is destroyed it deletes the file, and the file must
+		# outlive this statement to be rewritten, rotated and imported.
+		$tempFile = File::Temp->new(TEMPLATE => 'viperXXXXXXX', SUFFIX => '.jpg', TMPDIR => 1);
+		$filePath = $tempFile->filename;
 		my $sth = $dbh->prepare("SELECT `image` FROM `images` WHERE `site`=? AND `year`=? AND `team`=? AND `view`=?");
 		$sth->execute($db->getSite(), $year, $team, $view);
 		my $data = $sth->fetchall_arrayref();

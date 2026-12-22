@@ -41,8 +41,11 @@ for my $team ($cgi->param){
 			if ($info){
 				$validate->validateImageType($info->{'Content-Type'});
 				my $teamPicFile = "../data/$season/$param.jpg";
+				# Keep the File::Temp object: once it is destroyed it deletes the file it names.
+				my $teamPicTemp;
 				if ($dbh){
-					$teamPicFile = File::Temp->new(TEMPLATE => 'viperXXXXXXX', SUFFIX => '.jpg', TMPDIR => 1, OPEN => 0)->filename;
+					$teamPicTemp = File::Temp->new(TEMPLATE => 'viperXXXXXXX', SUFFIX => '.jpg', TMPDIR => 1, OPEN => 0);
+					$teamPicFile = $teamPicTemp->filename;
 				}
 				my $upload_file = $cgi->tmpFileName(scalar $cgi->param($param));
 				`convert "$upload_file" -auto-orient -resize 1000x1000 "$teamPicFile"`;
