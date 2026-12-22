@@ -14,6 +14,11 @@ source ./local.conf
 SERVER_NAME=${SERVER_NAMES%% *}
 SERVER_ALIASES=${SERVER_NAMES#* }
 DOCUMENT_ROOT=`pwd`/www
+if [ "z$WEB_DEPLOY_DIR" != "z" ]
+then
+	# Apache serves the copy that web-deploy.sh made
+	DOCUMENT_ROOT="$WEB_DEPLOY_DIR/www"
+fi
 DOCUMENT_ROOT=${DOCUMENT_ROOT/#\/c\//C:\/}
 if [ "z$APACHE_SITE_NAME" == "z" ]
 then

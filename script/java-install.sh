@@ -82,7 +82,12 @@ fi
 # WWW_DIR lets the Java backend read the default background and logo images from disk.
 CONF_TMP=`mktemp`
 cp local.conf $CONF_TMP
-echo "WWW_DIR=\"`pwd`/www\"" >> $CONF_TMP
+WWW_DIR="`pwd`/www"
+if [ "z$WEB_DEPLOY_DIR" != "z" ]
+then
+	WWW_DIR="$WEB_DEPLOY_DIR/www"
+fi
+echo "WWW_DIR=\"$WWW_DIR\"" >> $CONF_TMP
 $SUDO mkdir -p "$VIPER_CONF_DIR"
 $SUDO install -m 644 $CONF_TMP "$VIPER_CONF_DIR/local.conf"
 rm -f $CONF_TMP

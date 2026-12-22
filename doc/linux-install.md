@@ -39,3 +39,14 @@ The installation will touch a number of files.
  - [Installing on Windows with XAMPP](windows-install.md)
  - [Development Environment with Docker](docker-install.md)
  - [Translation and Internationalization](translation.md)
+
+## Serving a deployed copy instead of the checkout
+
+By default Apache serves `www/` from the repository, so the web server needs access to your home directory. Set
+`WEB_DEPLOY_DIR` in `local.conf` (for example `WEB_DEPLOY_DIR="/var/www/viper"`) to serve a copy instead. `install.sh`
+and `make deploy` copy `www/`, `cgi/` and `pm/` there, plus `local.conf` (readable by the web server only), and Apache's
+`DocumentRoot` becomes `$WEB_DEPLOY_DIR/www`. The files the web server writes (`www/data/` and `www/local.js`) are never
+overwritten. One checkout deploys to one directory: keep a separate checkout, with its own `local.conf`, for each deployment.
+
+`make release` pushes the web app to other servers over ssh with `push-dir`, into the same `WEB_DEPLOY_DIR`. It builds from
+this checkout's `local.conf`, and leaves the servers' own `local.conf` alone.

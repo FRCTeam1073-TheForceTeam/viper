@@ -8,6 +8,16 @@ then
 	exit 0
 fi
 
+# With WEB_DEPLOY_DIR, Apache serves the copy that web-deploy.sh made, and it set up that copy's permissions.
+if [ -e local.conf ]
+then
+	WEB_DEPLOY_DIR=`(source ./local.conf; echo "$WEB_DEPLOY_DIR")`
+fi
+if [ "z$WEB_DEPLOY_DIR" != "z" ]
+then
+	exit 0
+fi
+
 if which sudo &> /dev/null
 then
 	mkdir -p www/data

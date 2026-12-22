@@ -23,6 +23,7 @@ else
 	./script/cgi-setup.sh
 fi
 ./script/htaccess-setup.sh
+./script/web-deploy.sh
 ./script/permissions.sh
 ./script/apache-config.sh
 ./script/static-ip-enable.sh
