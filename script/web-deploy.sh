@@ -8,6 +8,7 @@
 # local.conf by relative paths (www/x.cgi -> ../cgi/x.cgi, ../pm, ../local.conf):
 #   $WEB_DEPLOY_DIR/www/        what Apache serves (DocumentRoot)
 #   $WEB_DEPLOY_DIR/cgi/ pm/    the Perl CGI scripts and modules
+#   $WEB_DEPLOY_DIR/script/     the database tools (script/db-*), which run there with ./pm and ./local.conf
 #   $WEB_DEPLOY_DIR/local.conf  a copy of local.conf, readable by the web server only (it holds the passwords)
 # The web server writes to $WEB_DEPLOY_DIR/www/data/ and www/local.js, so a deploy never overwrites or deletes those.
 # One checkout can only deploy to one directory. Run several copies of the repository, each with its own local.conf, to
@@ -72,13 +73,13 @@ mkdir -p "$WEB_DEPLOY_DIR/www/data"
 RSYNC="rsync -a --no-owner --no-group --chmod=ugo=rX,u+w"
 $RSYNC --delete-after --delay-updates \
 	--include=/www/data/.htaccess --exclude='/www/data/*' --exclude=/www/local.js \
-	--include=/www/*** --include=/cgi/*** --include=/pm/*** --exclude='*' \
+	--include=/www/*** --include=/cgi/*** --include=/pm/*** --include=/script/ '--include=/script/db-*' --exclude='*' \
 	./ "$WEB_DEPLOY_DIR/"
 if [ -e www/local.js ]
 then
 	$RSYNC --ignore-existing www/local.js "$WEB_DEPLOY_DIR/www/local.js"
 fi
-echo "Copied www/, cgi/ and pm/ to $WEB_DEPLOY_DIR"
+echo "Copied www/, cgi/, pm/ and script/db-* to $WEB_DEPLOY_DIR"
 
 # local.conf has the database password, so it is not world-readable.
 if [ -z "$SUDO" ]

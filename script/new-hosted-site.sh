@@ -14,8 +14,12 @@ teamNum="${team#ftc}"
 
 if [ ! -e local.data/viper$team ]
 then
-	ssh source.ostermiller.org "if [ ! -e /git/viper${team}data.git ]; then cp -vr /git/viperbasedata.git /git/viper${team}data.git; fi"
-	git clone source.ostermiller.org:/git/viper${team}data.git local.data/viper$team
+	# The git repositories are on this machine (source.ostermiller.org), in a directory the gits group can write to
+	if [ ! -e /git/viper${team}data.git ]
+	then
+		cp -vr /git/viperbasedata.git /git/viper${team}data.git
+	fi
+	git clone /git/viper${team}data.git local.data/viper$team
 fi
 
 sed -i "s/TEAM/$team/g" local.data/viper$team/.*ht*
@@ -43,14 +47,17 @@ git commit -m 'initial setup' || true
 git push || true
 
 cd ../..
+# The team's files go to the deployed copy in /var/www/viper (see WEB_DEPLOY_DIR in local.conf), outside the web root.
+# Its .htsite names the checkout it was written for, so the paths are rewritten as the virtual host is installed.
 for server in `foreachserver --list --quiet live`
 do
 	echo $server
-	rsync local.data/viper$team/ $server:sites/viper/local.data/$team -avz --delete
+	rsync local.data/viper$team/ $server:/var/www/viper/local.data/$team -avz --delete --exclude=.git
 done
-foreachserver live "cd sites/viper/local.data/$team; sudo cp .htsite /etc/apache2/sites-available/viper$team.conf; sudo a2ensite viper$team; sudo service apache2 reload"
+foreachserver live "sed -E 's#/home/[^/ ]+/sites/viper/(www|local\\.data)#/var/www/viper/\\1#g' /var/www/viper/local.data/$team/.htsite | sudo tee /etc/apache2/sites-available/viper$team.conf > /dev/null; sudo a2ensite viper$team; sudo service apache2 reload"
 
-ssh web1 "cd sites/viper/; ./script/db-import-site.sh local.data/$team"
+# The import needs the scripts (script/db-*) that web-deploy.sh and release-web.sh put in /var/www/viper
+ssh web1 "cd /var/www/viper/; ./script/db-import-site.sh local.data/$team"
 cd ../..
 echo "Your team's cloud hosted viper site is ready:
 
