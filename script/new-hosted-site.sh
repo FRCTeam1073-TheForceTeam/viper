@@ -14,7 +14,7 @@ teamNum="${team#ftc}"
 
 if [ ! -e local.data/viper$team ]
 then
-	# The git repositories are on this machine (source.ostermiller.org), in a directory the gits group can write to
+	# The team data repositories are bare repositories in /git on this machine
 	if [ ! -e /git/viper${team}data.git ]
 	then
 		cp -vr /git/viperbasedata.git /git/viper${team}data.git
@@ -56,8 +56,9 @@ do
 done
 foreachserver live "sed -E 's#/home/[^/ ]+/sites/viper/(www|local\\.data)#/var/www/viper/\\1#g' /var/www/viper/local.data/$team/.htsite | sudo tee /etc/apache2/sites-available/viper$team.conf > /dev/null; sudo a2ensite viper$team; sudo service apache2 reload"
 
-# The import needs the scripts (script/db-*) that web-deploy.sh and release-web.sh put in /var/www/viper
-ssh web1 "cd /var/www/viper/; ./script/db-import-site.sh local.data/$team"
+# The import needs the scripts (script/db-*) that web-deploy.sh and release-web.sh put in /var/www/viper.
+# The database is shared by the servers, so importing on one of them is enough.
+ssh `foreachserver --list --quiet live | head -n 1` "cd /var/www/viper/; ./script/db-import-site.sh local.data/$team"
 cd ../..
 echo "Your team's cloud hosted viper site is ready:
 

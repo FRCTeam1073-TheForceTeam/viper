@@ -73,7 +73,7 @@ mkdir -p "$WEB_DEPLOY_DIR/www/data"
 RSYNC="rsync -a --no-owner --no-group --chmod=ugo=rX,u+w"
 $RSYNC --delete-after --delay-updates \
 	--include=/www/data/.htaccess --exclude='/www/data/*' --exclude=/www/local.js \
-	--include=/www/*** --include=/cgi/*** --include=/pm/*** --include=/script/ '--include=/script/db-*' --exclude='*' \
+	--include=/www/*** --include=/cgi/*** --include=/pm/*** --include=/script/ '--exclude=/script/db-to-git*' '--include=/script/db-*' --exclude='*' \
 	./ "$WEB_DEPLOY_DIR/"
 if [ -e www/local.js ]
 then

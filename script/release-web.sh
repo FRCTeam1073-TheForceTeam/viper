@@ -56,7 +56,7 @@ else
 fi
 (cd "$STAGE" && ./script/htaccess-setup.sh && ./script/cgi-setup.sh)
 # Only the database tools go to the servers (new-hosted-site.sh imports a team there)
-find "$STAGE/script" -type f ! -name 'db-*' -delete
+find "$STAGE/script" -type f \( ! -name 'db-*' -o -name 'db-to-git*' \) -delete
 find "$STAGE/script" -type d -empty -delete
 rm -f "$STAGE/local.conf"
 

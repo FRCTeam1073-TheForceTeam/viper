@@ -5,8 +5,8 @@
 # checkout in a home directory: DocumentRoot and the <Directory> blocks (.../sites/viper/www), and the password file
 # of each team (.../sites/viper/local.data/<team>/.htpasswd), which is copied to /var/www/viper/local.data/<team>/.htpasswd
 # (root:www-data, 640). Only the password files are needed there. The other files of the team data stay in the checkout.
-# It changes only virtual hosts that name a password file under .../sites/viper/local.data/, so the sites that
-# apache-config.sh generated from a local.conf (viperdemo, viperfile) are left alone, and it can be run again.
+# It changes only virtual hosts that name a password file under .../sites/viper/local.data/ or a document root under
+# .../sites/viper-demo/www (the demo site, which moves to /var/www/viper-demo). viperfile is left alone. It can be run again.
 # The old files are kept in /etc/apache2/viper-before-var-www/. If Apache's configuration test fails afterwards, the old
 # virtual hosts are put back.
 #
@@ -27,7 +27,8 @@ APACHE_DIR="${VIPER_APACHE_DIR:-/etc/apache2}"
 CONF_DIR="$APACHE_DIR/sites-available"
 BACKUP="$APACHE_DIR/viper-before-var-www"
 HOMES="${VIPER_HOMES:-/home}"
-SKIP=" viperdemo.conf viperfile.conf "
+DEMO_NEW="${VIPER_DEMO_DEPLOY_DIR:-${NEW%/*}/viper-demo}"
+SKIP=" viperfile.conf "
 
 run() {
 	if [ $DRY == 1 ]
@@ -50,7 +51,7 @@ do
 	[ -f "$conf" ] || continue
 	name=`basename "$conf"`
 	case "$SKIP" in *" $name "*) continue ;; esac
-	grep -qE "^[[:space:]]*AuthUserFile $HOMES/[^/ ]+/sites/viper/local\\.data/" "$conf" || continue
+	grep -qE "^[[:space:]]*(AuthUserFile $HOMES/[^/ ]+/sites/viper/local\\.data/|DocumentRoot $HOMES/[^/ ]+/sites/viper-demo/www)" "$conf" || continue
 
 	# The password files, before the virtual host stops pointing at the old ones.
 	for old in `grep -oE "$HOMES/[^/ ]+/sites/viper/local\\.data/[^ \"]+" "$conf" | sort -u`
@@ -66,7 +67,7 @@ do
 	echo "$name"
 	run mkdir -p "$BACKUP"
 	run cp -p "$conf" "$BACKUP/$name"
-	run sed -E -i "s#$HOMES/[^/ ]+/sites/viper/(www|local\\.data)#$NEW/\\1#g" "$conf"
+	run sed -E -i -e "s#$HOMES/[^/ ]+/sites/viper/(www|local\\.data)#$NEW/\\1#g" -e "s#$HOMES/[^/ ]+/sites/viper-demo/www#$DEMO_NEW/www#g" "$conf"
 	CHANGED+=("$name")
 done
 
