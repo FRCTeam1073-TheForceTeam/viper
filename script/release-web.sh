@@ -7,7 +7,7 @@
 # (the generated .htaccess and CGI links depend on it, for example whether the Java backend is proxied) comes from the
 # server's own $WEB_DEPLOY_DIR/local.conf, so the release matches how that server is configured. It is read over ssh
 # into the temporary build directory and never pushed back. LOCAL_CONF=1 builds from the local local.conf instead.
-# Not touched on the servers: www/data/ (except its .htaccess) and the site's own www/local.* files (local.js, local.css,
+# Not touched on the servers: local.data/ (the password files of the team sites, which the virtual hosts name), www/data/ (except its .htaccess) and the site's own www/local.* files (local.js, local.css,
 # the logo and background). The web server writes local.js.
 # With TOMCAT_BACKEND_URL in local.conf, release the Java backend too: make release-war.
 #
@@ -61,4 +61,4 @@ find "$STAGE/script" -type d -empty -delete
 rm -f "$STAGE/local.conf"
 
 PUSH_ROOT="${WEB_DEPLOY_DIR%/*}" push-dir "$STAGE" "${WEB_DEPLOY_DIR##*/}" -- \
-	--exclude=/local.conf --include=/www/data/.htaccess '--exclude=/www/data/*' '--exclude=/www/local.*'
+	--exclude=/local.conf --exclude=/local.data --include=/www/data/.htaccess '--exclude=/www/data/*' '--exclude=/www/local.*'

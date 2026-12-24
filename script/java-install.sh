@@ -3,7 +3,8 @@
 # Builds the Java backend, deploys it to Tomcat, and installs the configuration it reads.
 # install.sh runs this only when TOMCAT_BACKEND_URL is set in local.conf.
 #
-#   local.conf                -> $VIPER_CONF_DIR/local.conf (default /etc/viper), world-readable
+#   local.conf                -> $VIPER_CONF_DIR/local.conf (default /etc/viper), readable by root and Tomcat's group only
+#                                (world-readable when this machine has no tomcat group)
 #   java/target/viper.war     -> $TOMCAT_WEBAPPS/viper.war  (served at /viper)
 #
 # Tomcat deploys a WAR dropped into its webapps directory without a restart. This script waits
@@ -89,7 +90,13 @@ then
 fi
 echo "WWW_DIR=\"$WWW_DIR\"" >> $CONF_TMP
 $SUDO mkdir -p "$VIPER_CONF_DIR"
-$SUDO install -m 644 $CONF_TMP "$VIPER_CONF_DIR/local.conf"
+# It holds the database password and BACKEND_SECRET, so only Tomcat (the tomcat group) may read it.
+if getent group tomcat > /dev/null 2>&1
+then
+	$SUDO install -m 640 -o root -g tomcat $CONF_TMP "$VIPER_CONF_DIR/local.conf"
+else
+	$SUDO install -m 644 $CONF_TMP "$VIPER_CONF_DIR/local.conf"
+fi
 rm -f $CONF_TMP
 echo "Installed $VIPER_CONF_DIR/local.conf"
 
