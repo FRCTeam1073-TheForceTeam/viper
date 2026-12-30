@@ -3,8 +3,8 @@
 use strict;
 use warnings;
 use CGI;
-use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -36,29 +36,22 @@ my $dbh = $db->dbConnection();
 
 sub writeCsvData(){
 	my $fileName = "../data/${event}.alliances.csv";
-	my $lockFile = "$fileName.lock";
-	open(my $lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-	flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
-	$webutil->error("Error opening $fileName for writing", "$!") if (!open my $fh, ">", $fileName);
-	print $fh $alliancesCsv;
-	close $fh;
+	my $lock = datafile->lock($fileName);
+	$lock->write($alliancesCsv);
 	$webutil->commitDataFile($fileName, "playoffs");
-	close $lock;
-	unlink($lockFile);
+	$lock->unlock();
 
 	if ($newSchedule){
 		my $rounds = join("|", do { my %seen; grep { !$seen{$_}++ } $newSchedule =~ /^(f|sf|qf|1p|2p|3p|4p|5p)/gm});
 		$fileName = "../data/${event}.schedule.csv";
-		$lockFile = "$fileName.lock";
-		open($lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-		flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
-		if (! -f $fileName){
-			open my $fc, ">", $fileName or $webutil->error("Cannot create $fileName", "$!\n");
-			close $fc;
+		$lock = datafile->lock($fileName);
+		my $schedule = "";
+		if (-f $fileName){
+			open(my $fh, "<", $fileName) or die "Cannot open $fileName: $!\n";
+			local $/;
+			$schedule = <$fh>;
+			close $fh;
 		}
-		open $fh, "+<", $fileName or $webutil->error("Cannot open $fileName", "$!\n");
-		$/ = undef;
-		my $schedule = <$fh>;
 		if (!$schedule){
 			$schedule = $newSchedule;
 		} else {
@@ -69,13 +62,9 @@ sub writeCsvData(){
 				$schedule .= $newSchedule;
 			}
 		}
-		seek $fh, 0, 0;
-		truncate $fh, 0;
-		print $fh $schedule;
-		close $fh;
+		$lock->write($schedule);
 		$webutil->commitDataFile($fileName, "playoffs");
-		close $lock;
-		unlink($lockFile);
+		$lock->unlock();
 	}
 }
 
@@ -101,7 +90,7 @@ sub writeDbData(){
 if ($dbh){
 	&writeDbData();
 } else {
-	&writeCsvData();
+	eval { &writeCsvData(); 1 } or $webutil->error("Cannot save the playoffs", $@);
 }
 
 $webutil->redirect("/event.html#$event");
