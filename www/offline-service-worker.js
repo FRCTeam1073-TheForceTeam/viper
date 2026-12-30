@@ -5,10 +5,10 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('activate', (event) => {
-	// delete old caches
-	caches.keys().then(function(names) {
-		for (let name of names) if (names != CACHE_NAME) caches.delete(name)
-	})
+	// delete old caches, but not the one in use
+	event.waitUntil(caches.keys().then(names => {
+		return Promise.all(names.filter(name => name != CACHE_NAME).map(name => caches.delete(name)))
+	}))
 })
 
 self.addEventListener('fetch', (event) => {
