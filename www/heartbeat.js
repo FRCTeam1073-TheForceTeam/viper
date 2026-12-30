@@ -282,8 +282,7 @@ function processAutoUpload() {
 				// Mark uploaded items in localStorage (photo stays at original key in IndexedDB)
 				itemsToUpload.forEach(key => {
 					if (!key.startsWith('uploaded_')) {
-						localStorage['uploaded_' + key] = localStorage[key]
-						delete localStorage[key]
+						moveLocal(key, 'uploaded_' + key)
 					}
 				})
 

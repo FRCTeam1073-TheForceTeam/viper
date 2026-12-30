@@ -41,13 +41,22 @@ class PhotoDB{
 		if(/_photo_/.test(key)){
 			this.ready.then(()=>{
 				if(!this.idb)return cb()
-				localStorage[key]='idb'+new Date().toISOString().replace(/\..*/,"+00:00")
+				var old=localStorage.getItem(key)
+				if(!setLocal(key,'idb'+new Date().toISOString().replace(/\..*/,"+00:00")))return cb()
 				var r=this.transaction().put({key:key,data:data})
 				r.onsuccess=e=>cb(e)
-				r.onerror=e=>{console.error(e);cb(e)}
+				r.onerror=e=>{
+					// No photo was stored, so do not list one for upload
+					if(old===null)localStorage.removeItem(key)
+					else localStorage.setItem(key,old)
+					if(e.target.error?.name=='QuotaExceededError')showStorageFull(e.target.error)
+					else console.error(e)
+					cb(e)
+				}
 			}).catch(e=>cb())
 		}else{
-			cb(localStorage[key]=data)
+			setLocal(key,data)
+			cb(data)
 		}
 	}
 
