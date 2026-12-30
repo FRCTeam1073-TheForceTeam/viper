@@ -25,15 +25,17 @@ sub getRowCount(){
 	return scalar(@{$self->{_data}});
 }
 
+# Rows are numbered as in getValue: 0 is the headers and getRowCount() is the last row.
 sub getItemCount(){
 	my($self, $row) = @_;
-	return 0 if ($row >= $self->getRowCount());
-	return scalar(@{$self->{_data}->[$row]});
+	return $self->getHeaderCount() if ($row == 0);
+	return 0 if ($row < 0 or $row > $self->getRowCount());
+	return scalar(@{$self->{_data}->[$row-1]});
 }
 
 sub getHeaderCount(){
 	my($self) = @_;
-	return scalar(@{$self->{_headers}})-1;
+	return scalar(@{$self->{_headers}});
 }
 
 sub getHeaders(){
@@ -53,16 +55,18 @@ sub getRowMap(){
 sub getValue(){
 	my($self, $row, $col) = @_;
 	return $self->{_headers}->[$col] if ($row == 0);
+	return undef if ($row < 0 or $row > $self->getRowCount());
 	return $self->{_data}->[$row-1]->[$col];
 }
 
 sub getByName(){
 	my($self, $row, $colName) = @_;
+	return "" if (! exists $self->{_headerMap}->{$colName});
 	if (ref($row) ne 'ARRAY'){
 		return $self->{_headers}->[$self->{_headerMap}->{$colName}] if ($row == 0);
+		return "" if ($row < 0 or $row > $self->getRowCount());
 		$row = $self->{_data}->[$row-1];
 	}
-	return "" if (! exists $self->{_headerMap}->{$colName});
 	my $colInd = $self->{_headerMap}->{$colName};
 	return "" if ($colInd >= scalar @$row);
 	return $row->[$colInd];
