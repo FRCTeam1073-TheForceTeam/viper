@@ -85,9 +85,12 @@ for my $part (@{$parts}){
 		} else {
 			mkdir "../data/$season" unless -d "../data/$season";
 			my $teamPicFile = "../data/$season/$photo.jpg";
-			open my $fh, '>:raw', $teamPicFile or die;
-			print $fh $decodedImage;
-			close $fh;
+			eval {
+				my $lock = datafile->lock($teamPicFile);
+				$lock->write($decodedImage, ':raw');
+				$lock->unlock();
+				1;
+			} or $webutil->error("Cannot save $teamPicFile", $@);
 		}
 		$savedKeys .= "," if($savedKeys);
 		$savedKeys .= "${season}_photo_${photo}";

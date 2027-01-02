@@ -3,8 +3,8 @@
 use strict;
 use warnings;
 use CGI;
-use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -38,9 +38,12 @@ if ($dbh){
 	$db->commit();
 } else {
 	my $fileName = "../data/$season/$type.json";
-	$webutil->error("Error opening $fileName for writing", "$!") if (!open my $fh, ">", $fileName);
-	print $fh $conf;
-	close $fh;
+	eval {
+		my $lock = datafile->lock($fileName);
+		$lock->write($conf);
+		$lock->unlock();
+		1;
+	} or $webutil->error("Cannot save $fileName", $@);
 }
 
 $webutil->redirect("/stat-config-return.html#$return");

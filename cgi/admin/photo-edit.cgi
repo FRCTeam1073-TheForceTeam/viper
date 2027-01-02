@@ -6,6 +6,7 @@ use CGI;
 use File::Slurp;
 use File::Temp;
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -33,7 +34,12 @@ if ($delete){
 		$dbh->prepare("DELETE FROM `images` WHERE `site`=? AND `year`=? AND `team`=? and `view`=?")->execute($db->getSite(), $year, $team, $view);
 		$db->commit();
 	} else {
-		unlink $filePath;
+		eval {
+			my $lock = datafile->lock($filePath);
+			unlink $filePath;
+			$lock->unlock();
+			1;
+		} or $webutil->error("Cannot delete $file", $@);
 	}
 	$webutil->redirect("/photo-edit.html?");
 } else {
@@ -51,6 +57,12 @@ if ($delete){
 		close $fh;
 	}
 
+	# In the database case this is a private temporary file.
+	my $lock;
+	if (!$dbh){
+		$lock = eval { datafile->lock($filePath) } or $webutil->error("Cannot rotate $file", $@);
+	}
+
 	if ($rotateClockwise){
 		`jpegtran -rotate 90 -trim -outfile "$filePath" "$filePath"`;
 	}
@@ -58,6 +70,8 @@ if ($delete){
 	if ($rotateCounterClockwise){
 		`jpegtran -rotate 270 -trim -outfile "$filePath" "$filePath"`;
 	}
+
+	$lock->unlock() if ($lock);
 
 	if ($dbh){
 		$dbimport->importImageFile($file, scalar(read_file($filePath, {binmode=>':raw'})));

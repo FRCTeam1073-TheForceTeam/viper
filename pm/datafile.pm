@@ -1,6 +1,6 @@
 #!/usr/bin/perl
 
-# Exclusive access to the files in www/data. Every script that changes a data file must hold its lock
+# Exclusive access to the files in www/data. Every CGI script that changes a data file must hold its lock
 # from before it reads the old contents until after it writes the new ones:
 #
 #   my $lock = datafile->lock($file);
