@@ -10,6 +10,9 @@ use File::Temp qw(tempdir);
 use Test::More;
 use datafile;
 
+# Windows emulates fork with threads, so the children can't exit, and it can't delete an open lock file.
+plan skip_all => 'needs Unix processes and file deletion' if ($^O eq 'MSWin32');
+
 my $dir = tempdir(CLEANUP => 1);
 my $file = "$dir/2027test.scouting.csv";
 my ($processes, $times) = (6, 200);
