@@ -5,6 +5,24 @@ onApplyTranslation=[],
 translationContext={}
 
 addI18n({
+	storage_full_warning:{
+		en:'Storage on this device is full. The latest data was NOT saved. Upload your data and clear the upload history, then save again.',
+		he:'האחסון במכשיר זה מלא. הנתונים האחרונים לא נשמרו. העלה את הנתונים, נקה את היסטוריית ההעלאות ושמור שוב.',
+		pt:'O armazenamento deste dispositivo está cheio. Os dados mais recentes NÃO foram salvos. Envie seus dados, limpe o histórico de envios e salve novamente.',
+		fr:'Le stockage de cet appareil est plein. Les dernières données n\'ont PAS été enregistrées. Téléversez vos données, effacez l\'historique, puis enregistrez à nouveau.',
+		tr:'Bu cihazın depolama alanı dolu. Son veriler KAYDEDİLMEDİ. Verilerinizi yükleyin, yükleme geçmişini temizleyin ve yeniden kaydedin.',
+		zh_tw:'此裝置的儲存空間已滿。最新資料尚未儲存。請上傳資料並清除上傳記錄,然後再次儲存。',
+		es:'El almacenamiento de este dispositivo está lleno. Los últimos datos NO se guardaron. Suba sus datos, borre el historial de subidas y guarde de nuevo.',
+	},
+	storage_full_link:{
+		en:'Open uploads',
+		he:'פתח העלאות',
+		pt:'Abrir envios',
+		fr:'Ouvrir les téléversements',
+		tr:'Yüklemeleri aç',
+		zh_tw:'開啟上傳頁面',
+		es:'Abrir subidas',
+	},
 	text_direction:{
 		en:'ltr',
 		he:'rtl',
@@ -512,7 +530,7 @@ $(document).ready(function(){
 				applyTranslations(mainMenu)
 				mainMenu.find('.dependEvent').toggle(eName&&!/^20[0-9]{2}(-[0-9]{2})?combined$/.test(eId||""))
 				mainMenu.find('.my-team-input').val(getLocalTeam()).change(function(){
-					localStorage.setItem('my-team', parseInt($(this).val()))
+					setLocal('my-team', parseInt($(this).val()))
 					location.reload()
 				})
 				$('#locale-choose').val(locale).change(function(){
@@ -594,6 +612,42 @@ $(document).ready(function(){
 function showMainMenuUploads(){
 	$('#hamburger').toggleClass("hasUploads", hasUploads())
 	$('#mainMenu').find('.dependUpload').toggle(hasUploadsOrHistory()).toggleClass("hasUploads", hasUploads())
+}
+
+// The localStorage key that there was no room for
+var storageFullKey
+
+// Saves to localStorage. When there is no room, returns false and shows a warning that stays until that key is saved.
+function setLocal(key, value){
+	try {
+		localStorage.setItem(key, value)
+	} catch (e){
+		storageFullKey = key
+		showStorageFull(e)
+		return false
+	}
+	if (storageFullKey === key) $('#storage-full').remove()
+	return true
+}
+
+// Renames a localStorage item. The old one is removed first because a full device has no room for both.
+function moveLocal(from, to){
+	var value = localStorage.getItem(from)
+	if (value === null) return true
+	localStorage.removeItem(from)
+	if (setLocal(to, value)) return true
+	localStorage.setItem(from, value)
+	return false
+}
+
+function showStorageFull(e){
+	console.error(e)
+	if ($('#storage-full').length) return
+	var banner = $('<div id=storage-full role=alert>').append($('<span data-i18n=storage_full_warning>'))
+	// In a new tab, because the form behind the warning still has the unsaved data.
+	if (location.pathname != '/upload.html') banner.append(' ').append($('<a href=/upload.html target=_blank data-i18n=storage_full_link>'))
+	$('body').append(banner)
+	applyTranslations(banner)
 }
 
 function getLocalTeam(){

@@ -3,8 +3,8 @@
 use strict;
 use warnings;
 use CGI;
-use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -31,7 +31,9 @@ if ($delete){
 	if ($dbh){
 		$dbimport->deleteCsvFile($file, 1);
 	} else {
+		my $lock = eval { datafile->lock($file) } or $webutil->error("Cannot delete $file", $@);
 		unlink $file;
+		$lock->unlock();
 	}
 	$webutil->redirect("/") if ($file =~ /\.schedule\./);
 	$webutil->redirect("/event.html#$event");
@@ -41,15 +43,13 @@ if ($delete){
 	if ($dbh){
 		$dbimport->importCsvFile($file, $csv);
 	} else {
-		my $lockFile = "$file.lock";
-		open(my $lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-		flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
-		$webutil->error("Error opening $file for writing", "$!") if (!open my $fh, ">", $file);
-		print $fh $csv;
-		close $fh;
-		$webutil->commitDataFile($file, "edit");
-		close $lock;
-		unlink($lockFile);
+		eval {
+			my $lock = datafile->lock($file);
+			$lock->write($csv);
+			$webutil->commitDataFile($file, "edit");
+			$lock->unlock();
+			1;
+		} or $webutil->error("Cannot save $file", $@);
 	}
 
 	$webutil->redirect("/event.html#$event");

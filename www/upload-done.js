@@ -28,8 +28,7 @@ $(document).ready(function(){
 		for (var i=0; i<keysToRename.length; i++){
 			var key = keysToRename[i]
 			if (/^20\d\d/.test(key)){
-				localStorage['uploaded_' + key] = localStorage[key]
-				delete localStorage[key]
+				moveLocal(key, 'uploaded_' + key)
 			}
 		}
 	}

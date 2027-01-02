@@ -7,9 +7,9 @@ use MIME::Base64;
 use Data::Dumper;
 use File::Slurp;
 use File::Path 'make_path';
-use Fcntl qw(:flock SEEK_END);
 use JSON;
 use lib '../../pm';
+use datafile;
 use csv;
 use webutil;
 use validate;
@@ -82,26 +82,19 @@ sub writeFileData(){
 	$dir =~ s/[^\/]*$//g;
 	make_path($dir);
 
-	my $lockFile = "$fileName.lock";
-	open(my $lock, '>', $lockFile) or die "Cannot open $lockFile: $!";
-	flock($lock, LOCK_EX) or die "Cannot lock $lockFile: $!";
+	my $lock = datafile->lock($fileName);
 
 	if ($fileName =~ /\.csv$/) {
 		# For CSV files, merge based on primary keys
 		$fileContents = csv->mergeFile($fileName, $fileContents);
-		open(my $fh, ">:encoding(UTF-8)", $fileName) or die "Error opening $fileName for writing: $!";
-		print $fh $fileContents;
-		close $fh;
+		$lock->write($fileContents, ':encoding(UTF-8)');
 		$webutil->commitDataFile($fileName, "import");
 	} else {
 		# For non-CSV files (images, json), just overwrite
-		open(my $fh, ">$openMode", $fileName) or die "Error opening $fileName for writing: $!";
-		print $fh $fileContents;
-		close $fh;
+		$lock->write($fileContents, $openMode);
 	}
 
-	close $lock;
-	unlink($lockFile);
+	$lock->unlock();
 }
 
 sub writeDbData(){

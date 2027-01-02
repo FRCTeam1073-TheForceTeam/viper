@@ -6,8 +6,8 @@ use Data::Dumper;
 use File::Temp;
 use File::Slurp;
 use MIME::Base64;
-use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
+use datafile;
 use csv;
 use webutil;
 use validate;
@@ -100,17 +100,14 @@ sub writeCsvData(){
 		unshift(@{$eventCsv->{$event}}, $eventHeaders->{$event});
 		my $newCsv = csv->new($eventCsv->{$event});
 		my $fileName = "../data/$event.$type.csv";
-		my $lockFile = "$fileName.lock";
-		open(my $lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-		flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
-		# Read existing file content BEFORE opening for write to avoid truncation issues
-		my $mergedContent = csv->mergeFile($fileName, $newCsv->toString());
-		open my $fh, '>:encoding(UTF-8)', $fileName or $webutil->error("Cannot open $fileName", "$!\n");
-		$fh->print($mergedContent);
-		close $fh;
-		$webutil->commitDataFile($fileName, "scouting");
-		close $lock;
-		unlink($lockFile);
+		# Devices delete their copy of the rows once this script reports success, so any failure must be reported.
+		eval {
+			my $lock = datafile->lock($fileName);
+			$lock->write(csv->mergeFile($fileName, $newCsv->toString()), ':encoding(UTF-8)');
+			$webutil->commitDataFile($fileName, "scouting");
+			$lock->unlock();
+			1;
+		} or $webutil->error("Cannot save $fileName", $@);
 		foreach my $row (1..$newCsv->getRowCount()){
 			&appendSavedKey($type, $event, $newCsv->getByName($row,"match"), $newCsv->getByName($row,"team"));
 		}

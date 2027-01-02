@@ -358,8 +358,7 @@ function clearHistory(){
 function deleteMatch(){
 	var match = $(this).attr("data-match")
 	if (confirm(translate('delete_match_confirm',{match:match}))){
-		localStorage['deleted_' + match] = localStorage[match]
-		delete localStorage[match]
+		moveLocal(match, 'deleted_' + match)
 		showUploads()
 	}
 }
@@ -374,8 +373,7 @@ function removeMatch(){
 function undeleteMatch(){
 	var match = $(this).attr("data-match")
 	var originalKey = match.replace(/^(deleted|uploaded)_/, '')
-	localStorage[originalKey] = localStorage[match]
-	delete localStorage[match]
+	moveLocal(match, originalKey)
 	showUploads()
 }
 
@@ -419,8 +417,7 @@ function showQrCode(num){
 	qrNum=num
 	if (num>qrUrls.length){
 		closeLightBox()
-		localStorage['uploaded_' + qrMatch] = localStorage[qrMatch]
-		delete localStorage[qrMatch]
+		moveLocal(qrMatch, 'uploaded_' + qrMatch)
 		showUploads()
 		$('#show-uploads').hide()
 		$('#uploads').show()
