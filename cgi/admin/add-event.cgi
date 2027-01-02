@@ -6,8 +6,8 @@ use CGI;
 use File::Slurp;
 use Data::Dumper;
 use POSIX qw/strftime/;
-use Fcntl qw(:flock SEEK_END);
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use csv;
@@ -57,26 +57,19 @@ if ($alliancesCsv){
 my $dbh = $db->dbConnection();
 
 sub writeCsvData(){
-	my ($file, $lockFile, $lock, $fh);
+	my ($file, $lock);
 
 	if ($alliancesCsv){
 		$file = "../data/${event}.alliances.csv";
-		$lockFile = "$file.lock";
-		open(my $lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-		flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
-		$webutil->error("Error opening $file for writing", "$!") if (!open my $fh, ">", $file);
-		print $fh $alliancesCsv;
-		close $fh;
+		$lock = datafile->lock($file);
+		$lock->write($alliancesCsv);
 		$webutil->commitDataFile($file, "playoffs");
-		close $lock;
-		unlink($lockFile);
+		$lock->unlock();
 	}
 
 	if ($schedule){
 		$file = "../data/${event}.schedule.csv";
-		$lockFile = "$file.lock";
-		open($lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-		flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
+		$lock = datafile->lock($file);
 		if ( -e $file){
 			my $oldSchedule = read_file($file, {binmode => ':encoding(UTF-8)'});
 			my ($oldPractice) = $oldSchedule =~ /((?:^pm.*\n)+)/m;
@@ -88,18 +81,13 @@ sub writeCsvData(){
 			my ($newPlayoffs) = $schedule =~ /((?:^(?:qf|sf|f|(?:[1-5]p)).*\n)+)/m;
 			$schedule = $headers.($newPractice||$oldPractice||"").($newQuals||$oldQuals||"").($newPlayoffs||$oldPlayoffs||"");
 		}
-		$webutil->error("Error opening $file for writing", "$!") if (!open $fh, ">", $file);
-		print $fh $schedule;
-		close $fh;
+		$lock->write($schedule);
 		$webutil->commitDataFile($file, "add-event");
-		close $lock;
-		unlink($lockFile);
+		$lock->unlock();
 	}
 
 	$file = "../data/${event}.event.csv";
-	$lockFile = "$file.lock";
-	open($lock, '>', $lockFile) or $webutil->error("Cannot open $lockFile", "$!\n");
-	flock($lock, LOCK_EX) or $webutil->error("Cannot lock $lockFile", "$!\n");
+	$lock = datafile->lock($file);
 	my $blueAllianceId = $event;
 	my $orangeAllianceId = $event;
 	my $firstInspiresId = $event;
@@ -114,18 +102,17 @@ sub writeCsvData(){
 		$orangeAllianceId = $oldEvent->getByName(1,"orange_alliance_id")||$orangeAllianceId;
 		$firstInspiresId = $oldEvent->getByName(1,"first_inspires_id")||$firstInspiresId;
 	}
-	$webutil->error("Error opening $file for writing", "$!") if (!open $fh, ">", $file);
+	my $contents;
 	if ($comp eq 'frc'){
-		print $fh "name,location,blue_alliance_id,end,first_inspires_id,start\n";
-		print $fh "$name,$location,$blueAllianceId,$end,$firstInspiresId,$start\n";
+		$contents = "name,location,blue_alliance_id,end,first_inspires_id,start\n";
+		$contents .= "$name,$location,$blueAllianceId,$end,$firstInspiresId,$start\n";
 	} else {
-		print $fh "name,location,end,first_inspires_id,orange_alliance_id,start\n";
-		print $fh "$name,$location,$end,$firstInspiresId,$orangeAllianceId,$start\n";
+		$contents = "name,location,end,first_inspires_id,orange_alliance_id,start\n";
+		$contents .= "$name,$location,$end,$firstInspiresId,$orangeAllianceId,$start\n";
 	}
-	close $fh;
+	$lock->write($contents);
 	$webutil->commitDataFile($file, "add-event");
-	close $lock;
-	unlink($lockFile);
+	$lock->unlock();
 }
 
 sub writeDbData(){
@@ -182,7 +169,7 @@ sub writeDbData(){
 if ($dbh){
 	&writeDbData();
 } else {
-	&writeCsvData();
+	eval { &writeCsvData(); 1 } or $webutil->error("Cannot save the event", $@);
 }
 
 $webutil->redirect("/event.html#$event");

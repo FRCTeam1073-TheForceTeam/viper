@@ -7,6 +7,7 @@ use File::Slurp;
 use JSON;
 use LWP::UserAgent;
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -57,9 +58,12 @@ if ($db->dbConnection()) {
 	});
 	$db->commit();
 } else {
-	$webutil->error("Error opening $filepath for writing", "$!") if (!open my $fh, ">", $filepath);
-	print $fh $content;
-	close $fh;
+	eval {
+		my $lock = datafile->lock($filepath);
+		$lock->write($content);
+		$lock->unlock();
+		1;
+	} or $webutil->error("Cannot save $filepath", $@);
 }
 
 $webutil->redirect("/event.html#$event");

@@ -27,5 +27,5 @@ print "Content-type: text/csv; charset=UTF-8\n\n";
 
 # list all of the event files
 foreach my $name (glob("$season/*.*")){
-	print "/$name\n"
+	print "/$name\n" if $name !~ /\.lock$/;
 }

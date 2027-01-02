@@ -87,9 +87,9 @@ function eventFromHash(){
 		promiseCache = {}
 		if (eventId && !/^20[0-9]{2}(-[0-9]{2})?combined$/.test(eventId)){
 			if (localStorage.last_event_id==eventId)eventName=localStorage.last_event_name||eventName
-			localStorage.last_event_id=eventId
-			localStorage.last_event_year=eventYear
-			localStorage.last_event_name=eventName
+			setLocal('last_event_id',eventId)
+			setLocal('last_event_year',eventYear)
+			setLocal('last_event_name',eventName)
 		}
 		BOT_POSITIONS = eventCompetition=='frc'?FRC_BOT_POSITIONS:FTC_BOT_POSITIONS
 	}
@@ -474,7 +474,7 @@ function promiseEventInfo(){
 		var eventInfo = csvToArrayOfMaps(text)[0]||{}
 		if (eventInfo.name)	{
 			eventName = (eventInfo.name.includes(eventYear)?"":`${eventYear} `)+eventInfo.name
-			localStorage.last_event_name=eventName
+			setLocal('last_event_name',eventName)
 		}
 		return eventInfo
 	}).catch(e=>{

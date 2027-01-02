@@ -10,6 +10,7 @@ use LWP::UserAgent;
 use lib '.';
 use webutil;
 use db;
+use datafile;
 
 our $db = db->new;
 
@@ -95,9 +96,12 @@ sub writeSingle(){
 		});
 		$frcapi::db->commit();
 	} else {
-		$webutil->error("Error opening $fileName for writing", "$!") if (!open my $fh, ">", $fileName);
-		print $fh $contents;
-		close $fh;
+		eval {
+			my $lock = datafile->lock($fileName);
+			$lock->write($contents);
+			$lock->unlock();
+			1;
+		} or $webutil->error("Cannot save $fileName", $@);
 	}
 }
 

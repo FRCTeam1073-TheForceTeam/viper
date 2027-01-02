@@ -142,3 +142,5 @@ html[dir="rtl"] [data-tooltip]:hover::before{margin-right:3em}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));grid-auto-rows:1fr;gap:1em;margin:1em auto;padding:0;text-align:start;justify-items:stretch;align-items:stretch}
 .max-wrapping-width{max-width:40em;margin-right:auto;margin-left:auto}
 .page-width{width:100%;max-width:100%;margin-right:0;margin-left:0}
+#storage-full{position:fixed;z-index:9997;left:0;right:0;bottom:0;padding:1em;text-align:center;font-weight:bold;color:#fff;background:#a11212;border-top:.2em solid #fff}
+#storage-full a{color:#fff;text-decoration:underline;white-space:nowrap}

@@ -6,6 +6,7 @@ use strict;
 use warnings;
 use CGI;
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -35,7 +36,13 @@ if ($dbh){
 } else {
 	for my $type (@types){
 		my $file = "../data/$event.$type.csv";
-		unlink($file) if (-e $file);
+		next if (! -e $file);
+		eval {
+			my $lock = datafile->lock($file);
+			unlink($file);
+			$lock->unlock();
+			1;
+		} or $webutil->error("Cannot delete $file", $@);
 	}
 }
 

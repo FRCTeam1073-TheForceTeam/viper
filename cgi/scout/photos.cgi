@@ -7,6 +7,7 @@ use Data::Dumper;
 use File::Temp;
 use File::Slurp;
 use lib '../../pm';
+use datafile;
 use webutil;
 use validate;
 use db;
@@ -48,7 +49,13 @@ for my $team ($cgi->param){
 					$teamPicFile = $teamPicTemp->filename;
 				}
 				my $upload_file = $cgi->tmpFileName(scalar $cgi->param($param));
+				# In the database case this is a private temporary file.
+				my $lock;
+				if (!$dbh){
+					$lock = eval { datafile->lock($teamPicFile) } or $webutil->error("Cannot save $teamPicFile", $@);
+				}
 				`convert "$upload_file" -auto-orient -resize 1000x1000 "$teamPicFile"`;
+				$lock->unlock() if ($lock);
 				if ($dbh){
 					$dbimport->importImageFile("$season/$param.jpg", scalar(read_file($teamPicFile, {binmode=>':raw'})));
 				}

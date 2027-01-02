@@ -544,15 +544,18 @@ function showScreen(){
 
 function maybeSaveFirst(){
 	if (changedNotStored(getActiveForm())){
-		if (confirm(translate('confirm_save_data_question'))) store()
+		if (confirm(translate('confirm_save_data_question'))) return store()
 	}
+	return true
 }
 
 $(window).on('hashchange', function(){
 	var current = buildHash(pos,orient,team,match,teamList)
 	if (location.hash==current) return
-	if (!skipHashChangeSave) {
-		maybeSaveFirst()
+	if (!skipHashChangeSave && !maybeSaveFirst()){
+		// Stay on the form, which has the only copy of the data
+		location.hash=current
+		return
 	}
 	parseHash()
 	showScreen()
@@ -858,7 +861,7 @@ function getValOrChecked(input){
 
 function storeInitialValues(form, type){
 	if (!form.length)return
-	localStorage.setItem(`${eventYear}_${type}headers`, toCSV(form)[0])
+	setLocal(`${eventYear}_${type}headers`, toCSV(form)[0])
 	form.find('input,textarea').each(function(){
 		var input = $(this),
 		atLoad = input.attr('data-at-page-load')
@@ -919,7 +922,7 @@ function showPitScoutingForm(t){
 		pitScouting.show()
 		setupButtons()
 		skipHashChangeSave = false
-		localStorage.setItem("last_scout_type", "pit-scout")
+		setLocal("last_scout_type", "pit-scout")
 		applyTranslations()
 	})
 }
@@ -947,7 +950,7 @@ function showSubjectiveScoutingForm(t){
 		form.show()
 		setupButtons()
 		skipHashChangeSave = false
-		localStorage.setItem("last_scout_type", "subjective-scout")
+		setLocal("last_scout_type", "subjective-scout")
 		applyTranslations()
 	})
 }
@@ -1052,7 +1055,7 @@ function showScouting(){
 		showTab(null, $('.default-tab'))
 		scouting.show()
 		setupButtons()
-		localStorage.setItem("last_scout_type", "scout")
+		setLocal("last_scout_type", "scout")
 		$('#robot-photo').attr('src', `/data/${eventYear}/${team}.jpg`)
 		applyTranslations()
 	})
@@ -1162,7 +1165,7 @@ function inputChanged(input, change){
 }
 
 function storeScouter(form){
-	localStorage.setItem('last_scouter',form.find('input[name="scouter"]').val())
+	setLocal('last_scouter',form.find('input[name="scouter"]').val())
 }
 
 function store(uploaded){
@@ -1176,20 +1179,25 @@ function getUploadedPrefix(uploaded){
 	return uploaded=="uploaded"?"uploaded_":""
 }
 
+// Returns false, with a warning on screen, when the device has no room for the form's data
+function storeRow(form, headersKey, rowKey){
+	setTimeStamps(form)
+	var csv = toCSV(form)
+	if (!setLocal(headersKey, csv[0]) || !setLocal(rowKey, csv[1])) return false
+	storeTime = new Date().getTime()
+	return true
+}
+
 function storeScouting(uploaded){
 	var f=getFormIn(scouting)
 	if (formHasChanges(f)){
 		for (var i=0; i<window.onStore.length; i++){
 			if(!window.onStore[i]()) return false
 		}
-		setTimeStamps(f)
-		localStorage.setItem("last_match_"+eventId, match)
-		localStorage.setItem("last_pos", pos)
-		localStorage.setItem("last_orient", orient)
-		var csv = toCSV(f)
-		localStorage.setItem(`${eventYear}_headers`, csv[0])
-		localStorage.setItem(getUploadedPrefix(uploaded)+getScoutKey(), csv[1])
-		storeTime = new Date().getTime()
+		if (!storeRow(f, `${eventYear}_headers`, getUploadedPrefix(uploaded)+getScoutKey())) return false
+		setLocal("last_match_"+eventId, match)
+		setLocal("last_pos", pos)
+		setLocal("last_orient", orient)
 		storeScouter(f)
 	}
 	return true
@@ -1198,24 +1206,19 @@ function storeScouting(uploaded){
 function storePitScouting(uploaded){
 	var f=getFormIn(pitScouting)
 	if (formHasChanges(f)){
-		setTimeStamps(f)
-		var csv = toCSV(f)
-		localStorage.setItem(`${eventYear}_pitheaders`, csv[0])
-		localStorage.setItem(getUploadedPrefix(uploaded)+getPitScoutKey(), csv[1])
-		storeTime = new Date().getTime()
+		if (!storeRow(f, `${eventYear}_pitheaders`, getUploadedPrefix(uploaded)+getPitScoutKey())) return false
 		storeScouter(f)
 	}
+	return true
 }
+
 function storeSubjectiveScouting(uploaded){
 	var f=getFormIn(subjectiveScouting)
 	if (formHasChanges(f)){
-		setTimeStamps(f)
-		var csv = toCSV(f)
-		localStorage.setItem(`${eventYear}_subjectiveheaders`, csv[0])
-		localStorage.setItem(getUploadedPrefix(uploaded)+getSubjectiveScoutKey(), csv[1])
-		storeTime = new Date().getTime()
+		if (!storeRow(f, `${eventYear}_subjectiveheaders`, getUploadedPrefix(uploaded)+getSubjectiveScoutKey())) return false
 		storeScouter(f)
 	}
+	return true
 }
 
 function localPitScoutingData(t){
@@ -1280,29 +1283,29 @@ function getTeamsWithSubjectiveData(){
 }
 
 function pitScoutNext(uploaded){
-	if (uploaded!="uploaded") localStorage.setItem("last_scout_action","next")
-	storePitScouting(uploaded)
+	if (uploaded!="uploaded") setLocal("last_scout_action","next")
+	if (!storePitScouting(uploaded)) return false
 	showSelectPitScoutTeam()
 	return false
 }
 
 function subjectiveScoutNext(uploaded){
-	if (uploaded!="uploaded") localStorage.setItem("last_scout_action","next")
-	storeSubjectiveScouting(uploaded)
+	if (uploaded!="uploaded") setLocal("last_scout_action","next")
+	if (!storeSubjectiveScouting(uploaded)) return false
 	showSelectSubjectiveScoutTeam()
 	return false
 }
 
 function goChooseMatch(){
-	localStorage.setItem("last_scout_action","match")
-	maybeSaveFirst()
+	setLocal("last_scout_action","match")
+	if (!maybeSaveFirst()) return false
 	showMatchList()
 	return false
 }
 
 function goChooseRobot(){
-	localStorage.setItem("last_scout_action","robot")
-	maybeSaveFirst()
+	setLocal("last_scout_action","robot")
+	if (!maybeSaveFirst()) return false
 	showPosList()
 	return false
 }
@@ -1315,14 +1318,14 @@ function rotateField(){
 }
 
 function goChangeTeam(){
-	localStorage.setItem("last_scout_action","team")
-	maybeSaveFirst()
+	setLocal("last_scout_action","team")
+	if (!maybeSaveFirst()) return false
 	showTeamChange()
 	return false
 }
 
 function goNext(uploaded){
-	if (uploaded!="uploaded") localStorage.setItem("last_scout_action","next")
+	if (uploaded!="uploaded") setLocal("last_scout_action","next")
 	var form=getActiveForm()
 	if (form.closest('#scouting').length)return goNextMatch(uploaded)
 	if (form.closest('#pit-scouting').length)return pitScoutNext(uploaded)
@@ -1346,7 +1349,7 @@ function goNextMatch(uploaded){
 }
 
 function goUploadData(){
-	localStorage.setItem("last_scout_action","upload")
+	setLocal("last_scout_action","upload")
 	if (!store()) return false
 	location.href="/upload.html"
 	return false
@@ -1381,7 +1384,7 @@ function getQrUrls(){
 }
 
 function showQrCode(num){
-	localStorage.setItem("last_scout_action","qr")
+	setLocal("last_scout_action","qr")
 	if (typeof num == 'object'){
 		qrUrls = getQrUrls()
 		num=1
